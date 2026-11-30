@@ -31,4 +31,4 @@
 
 - [x] 6.1 Build script: darwin-arm64 .app (ad-hoc signed, LSUIElement), windows-x64 exe
 - [x] 6.2 Release script: SHA256SUMS, GitHub Release upload
-- [ ] 6.3 Install on the owner's Mac, add a public MCP URL, use its tools in Claude
+- [x] 6.3 Install on the owner's Mac, add a public MCP URL, use its tools in Claude
