@@ -150,6 +150,7 @@ ul.rows { list-style: none; margin: 0; padding: 0; }
       <label class="picker" for="profile"><span data-i18n="profile"></span>
         <select id="profile"></select>
       </label>
+      <button id="checkBtn" type="button" data-i18n="selfCheck"></button>
       <button class="primary" id="addBtn" type="button" data-i18n="addMcp"></button>
     </div>
   </header>
@@ -160,6 +161,14 @@ ul.rows { list-style: none; margin: 0; padding: 0; }
       <button class="small" type="button" id="restartBtn" data-i18n="restartClaude"></button>
     </span>
   </div>
+
+  <section class="panel" id="checkPanel" aria-labelledby="checkTitle" hidden>
+    <div class="panel-head">
+      <h2 id="checkTitle" data-i18n="checkTitle"></h2>
+      <span class="count" id="checkCount"></span>
+    </div>
+    <ul class="rows" id="checkList"></ul>
+  </section>
 
   <section class="panel" aria-labelledby="mineTitle">
     <div class="panel-head">
@@ -247,6 +256,11 @@ const STR = {
     errorGeneric: "Something went wrong. Please try again.",
     errorBadConfig: "Claude's settings file could not be read, so nothing was changed.",
     restartManual: "Claude did not reopen. Please open Claude yourself.",
+    selfCheck: "Self-check",
+    checking: "Checking…",
+    checkTitle: "Self-check",
+    checkOk: "OK",
+    checkBad: "Problem",
   },
   zh: {
     title: "MCP 管理",
@@ -281,6 +295,11 @@ const STR = {
     errorGeneric: "操作失敗，請再試一次",
     errorBadConfig: "Claude 設定檔無法讀取，未做任何修改",
     restartManual: "Claude 未自動開啟，請手動開啟",
+    selfCheck: "自檢",
+    checking: "檢查中…",
+    checkTitle: "自檢結果",
+    checkOk: "正常",
+    checkBad: "有問題",
   },
 };
 const LANG = /^zh/i.test(navigator.language || "") ? "zh" : "en";
@@ -421,6 +440,7 @@ $("form").addEventListener("submit", async (e) => {
     freshName = r.name;
     closeForm();
     await load();
+    runSelfCheck(); // show, right after installing, that the server is set up and reachable
   } catch (err) {
     if (err.code === "invalid_url") $("fSourceErr").hidden = false;
     else if (err.code === "duplicate_name") $("fNameErr").hidden = false;
@@ -476,6 +496,35 @@ $("addBtn").addEventListener("click", () => openForm());
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { closeForm(); $("confirmOverlay").hidden = true; }
 });
+
+// Self-check: confirm the program is installed, the config this Claude reads holds the entries, and
+// each remote server connects (or clearly needs a sign-in). Runs on demand and after an install.
+function renderChecks(checks) {
+  const ul = $("checkList"); ul.innerHTML = "";
+  $("checkCount").textContent = checks.filter((c) => c.ok).length + "/" + checks.length;
+  checks.forEach((c) => {
+    const li = document.createElement("li"); li.className = "row ext";
+    const name = document.createElement("span"); name.className = "name";
+    name.textContent = (c.ok ? "✓ " : "✗ ") + c.name + " — " + c.status;
+    const chip = document.createElement("span"); chip.className = "chip " + (c.ok ? "url" : "local");
+    chip.textContent = c.ok ? T("checkOk") : T("checkBad");
+    li.append(name, chip); ul.appendChild(li);
+  });
+}
+async function runSelfCheck() {
+  if (!profile) return;
+  $("checkPanel").hidden = false;
+  const ul = $("checkList"); ul.innerHTML = "";
+  const li = document.createElement("li"); li.className = "empty"; li.textContent = T("checking"); ul.appendChild(li);
+  $("checkCount").textContent = "";
+  try {
+    const d = await api("GET", "/api/selfcheck?profile=" + encodeURIComponent(profile));
+    renderChecks(d.checks || []);
+  } catch (err) {
+    renderChecks([{ name: T("errorGeneric"), ok: false, status: "" }]);
+  }
+}
+$("checkBtn").addEventListener("click", runSelfCheck);
 
 // Keeps the local program running while this page is open.
 const beat = () => fetch("/api/heartbeat", { method: "POST", headers: { "x-cmm-token": TOKEN } }).catch(() => {});

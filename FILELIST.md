@@ -37,3 +37,29 @@
 | `docs/.nojekyll` | Tells GitHub Pages to serve the folder as plain files |
 | `openspec/` | OpenSpec change `add-mcp-manager`: proposal, design, specs, tasks |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | Documentation and license |
+
+## Rust rewrite (`rust/`, in progress)
+
+Same behaviour as the JavaScript files above, reimplemented so each platform ships one small native binary.
+
+| Path | What it is |
+|---|---|
+| `Cargo.toml` | Crate manifest and size-optimized release profile |
+| `rust/main.rs` | Entry point: manager page (no arguments) or `bridge <url>` |
+| `rust/manager.rs` | Manager mode: self-install, local server, browser, idle exit, update check |
+| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), embeds the page |
+| `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage |
+| `rust/leveldb.rs` | Read-only LevelDB reader (log and snappy-compressed table files) |
+| `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; backups |
+| `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows |
+| `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE) |
+| `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback |
+| `rust/claude_app.rs` | Quit and reopen Claude Desktop |
+| `rust/install.rs` | Copy the program into the install folder; Windows swap |
+| `rust/updater.rs` | GitHub Releases check, Ed25519 signature and checksum verification, in-place swap |
+| `rust/selfcheck.rs` | After-install checks: installed, config found, each server reachable or needs sign-in |
+| `rust/release_key.rs` | Public key that release checksum lists must be signed with |
+| `rust/version.rs` | Running version (from Cargo.toml at build time) |
+| `rust/util.rs` | Logging to stderr, private file writes, opening the browser, HTTPS agent (OS TLS) |
+| `.cargo/config.toml` | Windows-GNU build flags |
+| `.github/workflows/ci.yml` | Builds and tests on Windows, macOS and Linux; uploads each binary |

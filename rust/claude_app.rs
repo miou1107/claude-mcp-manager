@@ -1,0 +1,212 @@
+// Quitting and reopening Claude Desktop. Only ever called after the user confirmed in the page.
+// Windows: only the desktop app's claude.exe (path under AnthropicClaude or WindowsApps); the
+// Claude Code command line is also claude.exe and must be left alone.
+use crate::util::sleep_ms;
+use serde_json::json;
+use std::path::PathBuf;
+use std::process::Command;
+
+#[cfg(target_os = "windows")]
+const WIN_DESKTOP: &str = "AnthropicClaude|WindowsApps";
+
+#[cfg(target_os = "windows")]
+fn powershell(cmd: &str) -> Option<String> {
+    let out = Command::new("powershell.exe")
+        .args(["-NoProfile", "-Command", cmd])
+        .output()
+        .ok()?;
+    if out.status.success() {
+        Some(String::from_utf8_lossy(&out.stdout).into_owned())
+    } else {
+        None
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn win_desktop_paths() -> Option<Vec<String>> {
+    let out = powershell(
+        "Get-Process -Name claude -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }",
+    )?;
+    let re_ok = |p: &str| {
+        let lower = p.to_lowercase();
+        lower.contains("anthropicclaude") || lower.contains("windowsapps")
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    Some(
+        out.lines()
+            .map(|l| l.trim().to_string())
+            .filter(|p| !p.is_empty() && re_ok(p))
+            .filter(|p| seen.insert(p.clone()))
+            .collect(),
+    )
+}
+
+#[cfg(target_os = "windows")]
+fn close_claude() -> bool {
+    let pick = format!(
+        "Get-Process -Name claude -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -match '{WIN_DESKTOP}' }}"
+    );
+    let _ = powershell(&format!("{pick} | ForEach-Object {{ [void]$_.CloseMainWindow() }}"));
+    for _ in 0..10 {
+        match win_desktop_paths() {
+            None => return false,
+            Some(v) if v.is_empty() => return true,
+            _ => sleep_ms(500),
+        }
+    }
+    let _ = powershell(&format!("{pick} | Stop-Process -Force"));
+    for _ in 0..20 {
+        match win_desktop_paths() {
+            None => return false,
+            Some(v) if v.is_empty() => return true,
+            _ => sleep_ms(500),
+        }
+    }
+    false
+}
+
+// Store app ID such as "Claude_pub123!Claude", from the running exe path or the Start menu list.
+#[cfg(target_os = "windows")]
+fn win_store_app_id(win_exe: Option<&str>) -> Option<String> {
+    if let Some(exe) = win_exe {
+        // ...WindowsApps\<name>_<ver>__<hash>\...
+        let lower = exe.replace('/', "\\");
+        if let Some(idx) = lower.to_lowercase().find("windowsapps\\") {
+            let rest = &lower[idx + "windowsapps\\".len()..];
+            if let Some(folder) = rest.split('\\').next() {
+                // folder = <name>_<ver>__<hash>
+                if let Some((name, tail)) = folder.split_once('_') {
+                    if let Some(hash) = tail.rsplit("__").next() {
+                        if !name.is_empty() && !hash.is_empty() {
+                            return Some(format!("{name}_{hash}!Claude"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let out = powershell(
+        "Get-StartApps | Where-Object { $_.AppID -match '^Claude_[a-z0-9]+!Claude$' } | Select-Object -First 1 -ExpandProperty AppID",
+    )?;
+    let id = out.trim().to_string();
+    if id.is_empty() {
+        None
+    } else {
+        Some(id)
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn open_claude(win_exe: Option<&str>) -> bool {
+    let local = std::env::var("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default();
+    let stub = local.join("AnthropicClaude").join("claude.exe");
+    let direct = if stub.exists() {
+        Some(stub.to_string_lossy().into_owned())
+    } else {
+        win_exe
+            .filter(|e| !e.to_lowercase().contains("windowsapps"))
+            .map(|e| e.to_string())
+    };
+    if let Some(exe) = direct {
+        return Command::new(&exe).spawn().is_ok();
+    }
+    if let Some(app_id) = win_store_app_id(win_exe) {
+        return Command::new("explorer.exe")
+            .arg(format!("shell:AppsFolder\\{app_id}"))
+            .spawn()
+            .is_ok();
+    }
+    false
+}
+
+#[cfg(target_os = "windows")]
+pub fn restart_claude() -> serde_json::Value {
+    let win_exe = win_desktop_paths().unwrap_or_default().into_iter().next();
+    let closed = close_claude();
+    if !closed {
+        return json!({ "reopened": false, "closed": false });
+    }
+    sleep_ms(800);
+    json!({ "reopened": open_claude(win_exe.as_deref()), "closed": true })
+}
+
+// ---------------- macOS ----------------
+
+#[cfg(target_os = "macos")]
+fn mac_app() -> String {
+    std::env::var("CMM_TEST_APP_NAME").unwrap_or_else(|_| "Claude".into())
+}
+
+#[cfg(target_os = "macos")]
+fn mac_running() -> bool {
+    let out = Command::new("ps").args(["-axo", "comm"]).output().ok();
+    let app = mac_app();
+    let needle = format!("/{app}.app/Contents/MacOS/{app}");
+    out.map(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l.trim().ends_with(&needle)))
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "macos")]
+fn mac_running_profile() -> Option<String> {
+    let out = Command::new("ps").args(["-axo", "args"]).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    let flag = "--user-data-dir=";
+    let default = PathBuf::from(std::env::var("HOME").unwrap_or_default())
+        .join("Library/Application Support/Claude")
+        .to_string_lossy()
+        .into_owned();
+    let main = text
+        .lines()
+        .map(|l| l.trim())
+        .find(|l| l.contains("/Claude.app/Contents/MacOS/Claude"))?;
+    match main.find(flag) {
+        None => Some(default),
+        Some(i) => {
+            let rest = &main[i + flag.len()..];
+            let end = rest.find(" --").unwrap_or(rest.len());
+            Some(rest[..end].trim().to_string())
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn close_claude() -> bool {
+    let app = mac_app();
+    let _ = Command::new("osascript")
+        .args(["-e", &format!("tell application \"{app}\" to quit")])
+        .status();
+    for _ in 0..40 {
+        if !mac_running() {
+            return true;
+        }
+        sleep_ms(500);
+    }
+    false
+}
+
+#[cfg(target_os = "macos")]
+pub fn restart_claude() -> serde_json::Value {
+    let profile = mac_running_profile();
+    let closed = close_claude();
+    if !closed {
+        return json!({ "reopened": false, "closed": false });
+    }
+    sleep_ms(800);
+    let app = mac_app();
+    let reopened = match profile {
+        Some(dir) => Command::new("open")
+            .args(["-n", "-a", &app, "--args", &format!("--user-data-dir={dir}")])
+            .status(),
+        None => Command::new("open").args(["-a", &app]).status(),
+    }
+    .map(|s| s.success())
+    .unwrap_or(false);
+    json!({ "reopened": reopened, "closed": true })
+}
+
+// ---------------- Linux / other ----------------
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+pub fn restart_claude() -> serde_json::Value {
+    json!({ "reopened": false, "closed": true })
+}
