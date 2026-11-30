@@ -32,6 +32,7 @@ struct Remote {
     out: Sender<String>,
     state: Mutex<Conn>,
     init_request: Mutex<Option<Value>>, // the first initialize, replayed when reconnecting
+    initialized: Mutex<Option<Value>>,  // the initialized notification, replayed after reconnecting
     update_checked: AtomicBool,
     install_dir: PathBuf,
 }
@@ -242,6 +243,10 @@ impl Remote {
 
     // Routes one message from Claude depending on the connection state.
     fn forward(&self, msg: &Value) {
+        // Remember the initialized notification so it can be replayed after a reconnect.
+        if msg.get("method").and_then(|m| m.as_str()) == Some("notifications/initialized") {
+            *self.initialized.lock().unwrap() = Some(msg.clone());
+        }
         let phase = {
             let s = self.state.lock().unwrap();
             match &*s {
@@ -288,6 +293,11 @@ impl Remote {
     fn relay(&self, msg: &Value) {
         match self.post(&msg.to_string()) {
             Ok(resp) => self.consume(resp, true),
+            // A stateful server that restarted or expired its session answers 404 to every later
+            // request. Reconnect with a fresh session, replay init, and retry once (issue #1).
+            Err(ureq::Error::Status(404, _)) if self.session_id.lock().unwrap().is_some() => {
+                self.reconnect_and_retry(msg)
+            }
             Err(ureq::Error::Status(401, resp)) => {
                 let rm = www_authenticate_resource(&resp);
                 match self.oauth.authorize(rm.as_deref()) {
@@ -301,6 +311,28 @@ impl Remote {
                     None => self.reply_error(msg, &format!("Sign-in to {} was not completed", host(&self.url))),
                 }
             }
+            Err(e) => self.reply_error(msg, &format!("{}: {}", host(&self.url), reason(&e))),
+        }
+    }
+
+    // Reconnects after the remote forgot its session, then retries the original message once.
+    fn reconnect_and_retry(&self, msg: &Value) {
+        log("bridge", "remote session expired; reconnecting");
+        *self.session_id.lock().unwrap() = None;
+        let init = self.init_request.lock().unwrap().clone();
+        let Some(init) = init else {
+            self.reply_error(msg, &format!("{}: lost the connection", host(&self.url)));
+            return;
+        };
+        if let Err(e) = self.try_connect(&init.to_string(), false) {
+            self.reply_error(msg, &format!("{}: lost the connection and could not reconnect ({e})", host(&self.url)));
+            return;
+        }
+        if let Some(note) = self.initialized.lock().unwrap().clone() {
+            let _ = self.post(&note.to_string());
+        }
+        match self.post(&msg.to_string()) {
+            Ok(resp) => self.consume(resp, true),
             Err(e) => self.reply_error(msg, &format!("{}: {}", host(&self.url), reason(&e))),
         }
     }
@@ -427,6 +459,7 @@ pub fn run_bridge(url: &str, install_dir: &Path) {
         out: tx,
         state: Mutex::new(Conn::Pending),
         init_request: Mutex::new(None),
+        initialized: Mutex::new(None),
         update_checked: AtomicBool::new(false),
         install_dir: install_dir.to_path_buf(),
     };
