@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Rust rewrite (in progress)**: the program is being rewritten in Rust so each platform ships a single native binary of about 1.1 MB, down from the ~40–115 MB Bun build, with the same features. Windows builds with the GNU toolchain (no Visual Studio); every platform's binary is built by that platform's own toolchain on GitHub Actions. Self-contained LevelDB, Snappy, JSONC-preserving config edits, Streamable-HTTP/SSE bridge and OAuth are reimplemented without heavy dependencies.
+- **Self-check**: the manager page can confirm, on demand and right after an install, that the program is in place, the config this Claude reads holds the entries, and each remote server connects or clearly needs a sign-in.
 - **Homepage**: https://miou1107.github.io/claude-mcp-manager/ introduces the app in English and Traditional Chinese, with download links and first-launch steps.
 
 ## [0.1.1] - 2026-11-30

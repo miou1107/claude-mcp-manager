@@ -1,0 +1,4 @@
+# Windows GNU 用 raw-dylib 直接連系統 DLL，免產生 import library，
+# 這樣不需要完整 mingw 的 dlltool/as 工具鏈。
+[target.x86_64-pc-windows-gnu]
+rustflags = ["--cfg", "windows_raw_dylib"]

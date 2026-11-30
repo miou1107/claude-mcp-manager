@@ -1,0 +1,119 @@
+// Manager mode: install self, start the local page (or reuse a running one), open the browser,
+// and exit once the page has been closed for a while.
+use crate::platform::{install_dir, installed_executable};
+use crate::{install, server, util, version};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tiny_http::Server;
+
+const PREFERRED_PORT: u16 = 47821;
+// Browsers slow timers in background tabs to about once a minute, so allow several missed beats.
+const IDLE_MS: u64 = 3 * 60 * 1000;
+const NO_PAGE_MS: u64 = 3 * 60 * 1000;
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
+}
+
+fn session_file() -> PathBuf {
+    install_dir().join("manager-session.json")
+}
+
+fn random_token() -> String {
+    let mut bytes = [0u8; 24];
+    let _ = getrandom::getrandom(&mut bytes);
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+// A manager already running on the preferred port: reopen its page and leave.
+fn existing() -> Option<(u16, String)> {
+    let text = std::fs::read_to_string(session_file()).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let port = v.get("port")?.as_u64()? as u16;
+    let token = v.get("token")?.as_str()?.to_string();
+    let resp = ureq::get(&format!("http://127.0.0.1:{port}/api/ping"))
+        .timeout(Duration::from_millis(1500))
+        .call()
+        .ok()?;
+    let text = resp.into_string().ok()?;
+    let body: serde_json::Value = serde_json::from_str(&text).ok()?;
+    if body.get("app").and_then(|x| x.as_str()) == Some(crate::platform::APP_ID) {
+        Some((port, token))
+    } else {
+        None
+    }
+}
+
+pub fn run_manager() {
+    if let Some((port, token)) = existing() {
+        util::open_browser(&format!("http://127.0.0.1:{port}/?t={token}"));
+        std::process::exit(0);
+    }
+
+    match install::self_install(version::VERSION) {
+        install::InstallResult::Error(e) => util::log("manager", &format!("install error: {e}")),
+        install::InstallResult::Installed(p) => util::log("manager", &format!("installed into {}", p.display())),
+        _ => {}
+    }
+
+    let token = random_token();
+    let last_beat = Arc::new(AtomicU64::new(0));
+    let started = now_ms();
+
+    let server = Server::http(("127.0.0.1", PREFERRED_PORT))
+        .or_else(|_| Server::http(("127.0.0.1", 0)))
+        .expect("bind local port");
+    let port = server
+        .server_addr()
+        .to_ip()
+        .map(|a| a.port())
+        .expect("server port");
+
+    let _ = std::fs::create_dir_all(install_dir());
+    let _ = util::write_private(
+        &session_file(),
+        &serde_json::json!({ "port": port, "token": token, "pid": std::process::id() }).to_string(),
+    );
+
+    let url = format!("http://127.0.0.1:{port}/?t={token}");
+    util::log("manager", &format!("page at http://127.0.0.1:{port}/"));
+    if std::env::var("CMM_NO_BROWSER").is_err() {
+        util::open_browser(&url);
+    }
+
+    if std::env::var("CMM_NO_UPDATE").is_err() {
+        std::thread::spawn(|| {
+            let r = crate::updater::check_for_update(version::VERSION);
+            util::log("manager", &format!("update check: {r}"));
+        });
+    }
+
+    let ctx = server::Ctx {
+        token,
+        exe: installed_executable(),
+        port,
+        last_beat: last_beat.clone(),
+    };
+
+    loop {
+        match server.recv_timeout(Duration::from_secs(5)) {
+            Ok(Some(req)) => server::handle(req, &ctx),
+            Ok(None) => {
+                let now = now_ms();
+                let beat = last_beat.load(Ordering::SeqCst);
+                let idle = if beat > 0 {
+                    now - beat > IDLE_MS
+                } else {
+                    now - started > NO_PAGE_MS
+                };
+                if idle {
+                    let _ = std::fs::remove_file(session_file());
+                    std::process::exit(0);
+                }
+            }
+            Err(_) => break,
+        }
+    }
+}

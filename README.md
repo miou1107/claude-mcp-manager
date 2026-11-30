@@ -130,3 +130,20 @@ Claude MCP Manager 讓 Claude 桌面版加入遠端 MCP 網址，沒有安裝 MC
 4. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。
 
 之後有新版會在背景自動更新，不用重新下載。
+
+## Rust rewrite (in progress)
+
+The program is being rewritten in Rust so each platform ships a single native binary of about 1.1 MB
+(the Bun build was ~40–115 MB), with the same features and the same install locations.
+
+```bash
+cargo build --release   # target/release/claude-mcp-manager[.exe]
+cargo test              # config, parsing and bridge tests
+```
+
+- Windows builds use the GNU toolchain, so no Visual Studio is needed. A local Windows build needs
+  mingw-w64 on PATH (for `dlltool`), e.g. `winget install BrechtSanders.WinLibs.POSIX.MSVCRT`.
+- TLS uses the operating system (schannel on Windows, Security.framework on macOS, OpenSSL on Linux),
+  which keeps the binary small.
+- Releases are built per platform by `.github/workflows/ci.yml`; the maintainer still signs
+  `SHA256SUMS` locally, as the private key never touches GitHub.
