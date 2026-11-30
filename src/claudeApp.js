@@ -18,6 +18,32 @@ function macRunning() {
   return (r.stdout || "").split("\n").some((l) => re.test(l.trim()));
 }
 
+const USER_DATA_FLAG = "--user-data-dir=";
+
+// The account folder the running Claude uses: its --user-data-dir, or the default folder when it was
+// started without one. Account switchers run each account from its own folder; reopening without
+// naming the folder can bring up a different account than the one that was running.
+export function runningProfileFromPs(psArgs, defaultDir) {
+  const main = String(psArgs).split("\n").map((l) => l.trim())
+    .find((l) => /\/Claude\.app\/Contents\/MacOS\/Claude(\s|$)/.test(l));
+  if (!main) return null;
+  const i = main.indexOf(USER_DATA_FLAG);
+  if (i === -1) return defaultDir;
+  // ps joins arguments with spaces and the folder may contain spaces: take the rest up to the next flag.
+  const rest = main.slice(i + USER_DATA_FLAG.length);
+  const next = rest.search(/\s--[a-z]/);
+  return (next === -1 ? rest : rest.slice(0, next)).trim();
+}
+
+export function reopenArgs(profileDir) {
+  return profileDir ? ["-n", "-a", MAC_APP, "--args", `${USER_DATA_FLAG}${profileDir}`] : ["-a", MAC_APP];
+}
+
+function macRunningProfile() {
+  const r = spawnSync("ps", ["-axo", "args"], { encoding: "utf8" });
+  return runningProfileFromPs(r.stdout || "", path.join(os.homedir(), "Library", "Application Support", "Claude"));
+}
+
 function winDesktopPaths() {
   const ps = spawnSync("powershell.exe", ["-NoProfile", "-Command",
     "Get-Process -Name claude -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }"],
@@ -69,9 +95,9 @@ function winStoreAppId(winExe) {
   return (r.stdout || "").trim() || null;
 }
 
-function openClaude(winExe) {
+function openClaude(winExe, macProfile) {
   try {
-    if (isMac) return spawnSync("open", ["-a", MAC_APP]).status === 0;
+    if (isMac) return spawnSync("open", reopenArgs(macProfile)).status === 0;
     if (isWin) {
       const local = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
       const stub = path.join(local, "AnthropicClaude", "claude.exe");
@@ -93,8 +119,9 @@ function openClaude(winExe) {
 
 export async function restartClaude() {
   const winExe = isWin ? (winDesktopPaths() || [])[0] || null : null;
+  const macProfile = isMac && !process.env.CMM_TEST_APP_NAME ? macRunningProfile() : null;
   const closed = await closeClaude();
   if (!closed) return { reopened: false, closed: false };
   await sleep(800);
-  return { reopened: openClaude(winExe), closed: true };
+  return { reopened: openClaude(winExe, macProfile), closed: true };
 }
