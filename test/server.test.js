@@ -74,7 +74,7 @@ test("state lists profiles with entries and extensions, never local commands", a
   try {
     const r = await req(s.port, "GET", "/api/state");
     assert.equal(r.status, 200);
-    assert.deepEqual(r.json.profiles, [{ name: "Claude", entries: [{ name: "notes", type: "local" }], extensions: [] }]);
+    assert.deepEqual(r.json.profiles, [{ name: "Claude", account: null, entries: [{ name: "notes", type: "local" }], extensions: [] }]);
     assert.ok(!r.text.includes("notes.js"));
   } finally { s.close(); }
 });
@@ -152,5 +152,16 @@ test("the page has the app logo as its tab icon", async () => {
     assert.equal(icon.status, 200);
     assert.match(icon.type, /image\/svg\+xml/);
     assert.match(icon.text, /#2f5bd3/);
+  } finally { s.close(); }
+});
+
+test("state includes the sign-in email of each profile", async () => {
+  const { writeTable, chromeKey, chromeValue, localStorageDir } = await import("./fixtures/leveldb-writer.js");
+  const s = await start();
+  try {
+    writeTable(path.join(localStorageDir(s.dir), "000005.ldb"),
+      [[chromeKey("https://claude.ai", "ajs_user_traits"), chromeValue(JSON.stringify({ email: "alex@example.com" })), 5]]);
+    const r = await req(s.port, "GET", "/api/state");
+    assert.equal(r.json.profiles[0].account.email, "alex@example.com");
   } finally { s.close(); }
 });

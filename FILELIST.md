@@ -7,6 +7,8 @@
 | `src/server.js` | HTTP server and API behind the page (token and Host checks) |
 | `src/ui/index.html` | The manager page (approved prototype layout, English and Chinese strings) |
 | `src/generated/ui.js` | Page embedded as a module (built by `scripts/embed-ui.mjs`, not committed) |
+| `src/account.js` | Sign-in email of a Claude profile, read from its Local Storage |
+| `src/leveldb.js` | Read-only LevelDB reader (log and snappy-compressed table files) |
 | `src/config.js` | Read, add, edit, delete `mcpServers` entries; backups; extension list |
 | `src/platform.js` | Claude profile folders and install paths on macOS and Windows |
 | `src/bridge.js` | Stdio-to-remote MCP proxy (Streamable HTTP, SSE fallback) |
@@ -19,7 +21,7 @@
 | `src/version.js` | Running version (baked in at build time) |
 | `src/util.js` | Logging to stderr, private file writes, opening the browser |
 | `test/*.test.js` | Tests (`npm test`) |
-| `test/fixtures/` | Fake remote MCP servers, fake OAuth server, fake browser |
+| `test/fixtures/` | Fake remote MCP servers, fake OAuth server, fake browser, LevelDB file writer |
 | `scripts/build.mjs` | Builds `dist/`: macOS `.app` zip, Windows `.exe`, `SHA256SUMS` |
 | `scripts/release.mjs` | Signs and publishes a GitHub Release |
 | `scripts/release-keygen.mjs` | Creates the release signing key (once) |

@@ -325,7 +325,11 @@ async function load() {
   sel.innerHTML = "";
   profiles.forEach((p) => {
     const o = document.createElement("option");
-    o.value = p.name; o.textContent = p.name;
+    // The sign-in email tells profiles apart; the folder name is shown when there is none,
+    // and added when two profiles use the same email.
+    const email = p.account && p.account.email;
+    const twice = email && profiles.filter((q) => q.account && q.account.email === email).length > 1;
+    o.value = p.name; o.textContent = email ? (twice ? `${email} (${p.name})` : email) : p.name;
     sel.appendChild(o);
   });
   profile = profiles.some((p) => p.name === keep) ? keep : (profiles[0] && profiles[0].name);

@@ -3,6 +3,7 @@
 import http from "node:http";
 import UI_HTML, { LOGO_SVG } from "./generated/ui.js";
 import { readProfile, addEntry, editEntry, deleteEntry, ConfigError } from "./config.js";
+import { readAccount } from "./account.js";
 import { APP_ID } from "./platform.js";
 
 const MAX_BODY = 64 * 1024;
@@ -70,10 +71,12 @@ export function createManagerServer({ token, exe, profiles, restartClaude, onAct
       if (url.pathname === "/api/heartbeat" && req.method === "POST") { send(res, 200, { ok: true }); return; }
       if (url.pathname === "/api/state" && req.method === "GET") {
         const list = profiles().map((p) => {
+          let account = null;
+          try { account = readAccount(p.dir); } catch { /* the folder name is shown instead */ }
           try {
-            return { name: p.name, ...readProfile(p.dir, exe) };
+            return { name: p.name, account, ...readProfile(p.dir, exe) };
           } catch (e) {
-            return { name: p.name, entries: [], extensions: [], error: e.code || "unreadable" };
+            return { name: p.name, account, entries: [], extensions: [], error: e.code || "unreadable" };
           }
         });
         send(res, 200, { profiles: list });

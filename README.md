@@ -42,7 +42,9 @@ Updates downloaded by the program itself do not show this warning again.
 
 When you are done, close the tab; the program stops on its own a few minutes later.
 
-- **Profile**: one entry per Claude data folder found (account switchers keep several).
+- **Profile**: one entry per Claude data folder found (account switchers keep several), shown by the
+  email that folder is signed in with. The email is read from Claude's own files on this computer and
+  is never sent anywhere.
 - **Your MCP servers**: URL entries can be edited; other entries (local programs) can only be deleted,
   and their commands are never shown.
 - **Built-in Claude extensions**: read-only list of installed desktop extensions.
