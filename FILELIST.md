@@ -32,5 +32,8 @@
 | `scripts/privacy-scan.mjs` | Blocks pushes that contain personal or company details |
 | `.githooks/pre-push` | Runs the privacy scan before every push |
 | `docs/prototype/index.html` | Approved screen prototype (fake sample data) |
+| `docs/index.html`, `docs/zh-tw/index.html` | GitHub Pages homepage, English and Traditional Chinese |
+| `docs/assets/` | Homepage logo and screenshots (fake sample data) |
+| `docs/.nojekyll` | Tells GitHub Pages to serve the folder as plain files |
 | `openspec/` | OpenSpec change `add-mcp-manager`: proposal, design, specs, tasks |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | Documentation and license |

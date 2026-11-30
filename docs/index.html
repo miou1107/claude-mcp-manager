@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Claude MCP Manager: add remote MCP servers to Claude Desktop</title>
+<meta name="description" content="Free, open-source tool for macOS and Windows. Add remote MCP servers to Claude Desktop by URL without editing JSON files, even without permission to install MCP servers in Claude.">
+<link rel="canonical" href="https://miou1107.github.io/claude-mcp-manager/">
+<link rel="alternate" hreflang="en" href="https://miou1107.github.io/claude-mcp-manager/">
+<link rel="alternate" hreflang="zh-Hant-TW" href="https://miou1107.github.io/claude-mcp-manager/zh-tw/">
+<link rel="alternate" hreflang="x-default" href="https://miou1107.github.io/claude-mcp-manager/">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Claude MCP Manager">
+<meta property="og:description" content="Add remote MCP servers to Claude Desktop by URL without editing JSON files, even without permission to install MCP servers in Claude.">
+<meta property="og:url" content="https://miou1107.github.io/claude-mcp-manager/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_TW">
+<meta property="og:image" content="https://miou1107.github.io/claude-mcp-manager/assets/screens/en-1-list.png">
+<meta property="og:image:width" content="2000">
+<meta property="og:image:height" content="1400">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Claude MCP Manager",
+  "operatingSystem": "macOS (Apple Silicon), Windows 10, Windows 11",
+  "applicationCategory": "UtilitiesApplication",
+  "inLanguage": "en",
+  "description": "Free, open-source tool that adds remote MCP servers to Claude Desktop by URL without editing claude_desktop_config.json by hand.",
+  "url": "https://miou1107.github.io/claude-mcp-manager/",
+  "downloadUrl": "https://github.com/miou1107/claude-mcp-manager/releases",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --soft: #f4f7fd;
+    --soft-strong: #e8eefb;
+    --text: #0f172a;
+    --muted: #4b5565;
+    --line: #dce4f2;
+    --line-strong: #bfd0ec;
+    --brand: #2f5bd3;
+    --brand-hover: #2449b0;
+    --brand-soft: #e8eefc;
+    --brand-text: #ffffff;
+    --yellow: #fde047;
+    --ink: #0e1629;
+    --ink-text: #f8fafc;
+    --ink-muted: #a6b4cc;
+    --frame-bg: #11151d;
+    --frame-bar: #19202e;
+    --frame-line: #283247;
+    --frame-dot: #475569;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b101b;
+      --soft: #131b2c;
+      --soft-strong: #19243a;
+      --text: #f1f5f9;
+      --muted: #9aa8c0;
+      --line: #243047;
+      --line-strong: #374a6e;
+      --brand: #4f7bf0;
+      --brand-hover: #648df5;
+      --brand-soft: #1a2a4d;
+      --ink: #070b14;
+      --frame-bg: #11151d;
+      --frame-bar: #19202e;
+      --frame-line: #2a364d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  a:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    background: var(--brand-soft);
+    color: var(--text);
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: saturate(180%) blur(16px);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    gap: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 16px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .brand img { width: 28px; height: 28px; border-radius: 7px; display: block; }
+  .bar nav { display: flex; align-items: center; gap: 20px; font-size: 14px; }
+  .bar nav a.nav-link { text-decoration: none; color: var(--muted); white-space: nowrap; }
+  .bar nav a.nav-link:hover { color: var(--text); }
+  .lang-switch {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    gap: 2px;
+  }
+  .lang-switch a {
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 4px 11px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .lang-switch a:hover { color: var(--text); }
+  .lang-switch a.active {
+    background: var(--bg);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  }
+  .bar nav a.cta {
+    color: var(--brand-text);
+    background: var(--brand);
+    padding: 8px 17px;
+    border-radius: 999px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .bar nav a.cta:hover { background: var(--brand-hover); }
+
+  .hero {
+    text-align: center;
+    padding: 76px 0 0;
+    overflow: hidden;
+    background: radial-gradient(68% 420px at 50% 0%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 72%);
+  }
+  .hero-logo {
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    display: block;
+    margin: 0 auto 20px;
+    box-shadow: 0 12px 28px rgba(47, 91, 211, 0.24);
+  }
+  .eyebrow {
+    color: var(--brand);
+    font-weight: 600;
+    font-size: 16px;
+    letter-spacing: 0.015em;
+    margin: 0 0 14px;
+  }
+  h1 {
+    font-size: 68px;
+    line-height: 1.07;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    margin: 0 auto 22px;
+    max-width: 900px;
+  }
+  .lead {
+    font-size: 21px;
+    line-height: 1.5;
+    color: var(--muted);
+    max-width: 700px;
+    margin: 0 auto 34px;
+  }
+  .buttons { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 224px;
+    padding: 15px 28px;
+    border-radius: 999px;
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1.5px solid var(--line-strong);
+    background: var(--bg);
+    color: var(--text);
+    text-align: center;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .btn:hover { border-color: var(--brand); color: var(--brand); }
+  .btn.primary {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: var(--brand-text);
+    box-shadow: 0 8px 22px rgba(47, 91, 211, 0.24);
+  }
+  .btn.primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); color: var(--brand-text); }
+  .meta { margin: 18px 0 0; font-size: 14px; color: var(--muted); }
+
+  .stage {
+    margin: 56px auto 0;
+    width: calc(100% - 48px);
+    max-width: 1080px;
+    background: linear-gradient(180deg, var(--soft-strong) 0%, var(--soft) 68%, var(--bg) 100%);
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 32px 32px 0 0;
+    padding: 36px 32px 26px;
+  }
+  .window {
+    max-width: 1000px;
+    margin: 0 auto;
+    background: var(--frame-bg);
+    border-radius: 16px;
+    border: 1px solid var(--frame-line);
+    overflow: hidden;
+    box-shadow: 0 30px 72px rgba(15, 23, 42, 0.24), 0 4px 16px rgba(47, 91, 211, 0.1);
+  }
+  .window-bar {
+    height: 36px;
+    background: var(--frame-bar);
+    border-bottom: 1px solid var(--frame-line);
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    position: relative;
+  }
+  .window-dots { display: flex; gap: 7px; }
+  .window-dots span {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--frame-dot);
+    opacity: 0.7;
+  }
+  .window-title {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: #94a3b8;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+  }
+  .window img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .stage .cap {
+    margin: 18px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .specs {
+    background: var(--soft);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    padding: 64px 0;
+  }
+  .specs .wrap {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px;
+    text-align: center;
+  }
+  .spec b {
+    display: block;
+    font-size: 58px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+  .spec b small {
+    font-size: 22px;
+    font-weight: 600;
+    margin-left: 5px;
+    letter-spacing: 0;
+    color: var(--brand);
+  }
+  .spec span {
+    display: block;
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .feature { padding: 104px 0; }
+  .feature .wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    align-items: center;
+  }
+  .feature.has-shot .wrap { grid-template-columns: 0.92fr 1.18fr; gap: 56px; }
+  .feature.flip.has-shot .wrap { grid-template-columns: 1.18fr 0.92fr; }
+  .feature.flip .copy { order: 2; }
+  .feature .tag {
+    display: inline-block;
+    color: var(--brand);
+    font-weight: 600;
+    font-size: 15px;
+    margin: 0 0 12px;
+  }
+  h2 {
+    font-size: 46px;
+    line-height: 1.12;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin: 0 0 18px;
+  }
+  .feature p.body {
+    font-size: 18px;
+    line-height: 1.65;
+    color: var(--muted);
+    margin: 0;
+  }
+  .visual {
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    aspect-ratio: 4 / 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 36px;
+  }
+  .visual .big {
+    font-size: 104px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    color: var(--brand);
+    line-height: 1;
+    text-align: center;
+  }
+  .visual .big .bar-accent {
+    display: block;
+    width: 56px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--yellow);
+    margin: 20px auto 16px;
+  }
+  .visual .big small {
+    display: block;
+    font-size: 18px;
+    color: var(--muted);
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.45;
+    max-width: 300px;
+    margin: 0 auto;
+  }
+  .shot-card {
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    padding: 18px;
+  }
+  .shot-card .window { border-radius: 12px; box-shadow: 0 18px 44px rgba(15, 23, 42, 0.2); }
+  .shot-card .window-bar { height: 28px; padding: 0 11px; }
+  .shot-card .window-dots span { width: 8px; height: 8px; }
+  .shot-card .window-title { font-size: 11px; }
+
+  .dark {
+    background: var(--ink);
+    background-image: radial-gradient(60% 340px at 50% 0%, rgba(47, 91, 211, 0.28), transparent 72%);
+    color: var(--ink-text);
+    padding: 108px 0;
+    text-align: center;
+  }
+  .dark h2 { margin-bottom: 16px; }
+  .dark .sub {
+    color: var(--ink-muted);
+    font-size: 19px;
+    max-width: 660px;
+    margin: 0 auto 56px;
+  }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 28px;
+    text-align: left;
+  }
+  .step {
+    border-top: 3px solid var(--yellow);
+    padding-top: 22px;
+  }
+  .step b {
+    display: block;
+    font-size: 13px;
+    color: var(--yellow);
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+  .step h3 { font-size: 22px; margin: 0 0 10px; font-weight: 600; }
+  .step p { margin: 0; color: var(--ink-muted); font-size: 16px; line-height: 1.6; }
+
+  .install { padding: 108px 0; text-align: center; }
+  .install .sub {
+    color: var(--muted);
+    font-size: 18px;
+    max-width: 660px;
+    margin: 0 auto;
+  }
+  .install .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-top: 44px;
+    text-align: left;
+  }
+  .box {
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    padding: 38px;
+    display: flex;
+    flex-direction: column;
+  }
+  .box-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .box h3 { font-size: 28px; margin: 0; letter-spacing: -0.02em; }
+  .badge {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--brand);
+    background: var(--brand-soft);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .box p.desc { color: var(--muted); margin: 0 0 24px; font-size: 16px; flex-grow: 1; }
+  .box .btn { align-self: flex-start; }
+  .box .note {
+    margin: 22px 0 0;
+    padding: 14px 16px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--yellow);
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .box .note strong { color: var(--text); }
+  .releases-link {
+    display: inline-block;
+    margin-top: 32px;
+    font-size: 15px;
+    color: var(--brand);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .releases-link:hover { text-decoration: underline; }
+
+  .faq {
+    background: var(--soft);
+    border-top: 1px solid var(--line);
+    padding: 96px 0;
+  }
+  .faq h2 { text-align: center; margin-bottom: 36px; }
+  .faq .list { max-width: 780px; margin: 0 auto; }
+  details { border-bottom: 1px solid var(--line); padding: 20px 0; }
+  summary {
+    font-size: 19px;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: "+";
+    color: var(--brand);
+    font-weight: 400;
+    font-size: 26px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  details[open] summary::after { content: "\2212"; }
+  details p {
+    color: var(--muted);
+    margin: 12px 0 0;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  footer {
+    border-top: 1px solid var(--line);
+    padding: 40px 0 56px;
+    color: var(--muted);
+    font-size: 14px;
+    text-align: center;
+  }
+  footer .row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+  footer a { text-decoration: none; }
+  footer a:hover { color: var(--text); text-decoration: underline; }
+  footer .disclaimer { margin: 12px 0 0; font-size: 13px; }
+  footer .langs { margin-top: 16px; display: flex; justify-content: center; gap: 18px; }
+  footer .langs a[aria-current="page"] { color: var(--text); font-weight: 600; }
+
+  @media (max-width: 1080px) {
+    h1 { font-size: 56px; }
+    h2 { font-size: 40px; }
+    .feature .wrap, .feature.has-shot .wrap, .feature.flip.has-shot .wrap { gap: 40px; }
+    .visual .big { font-size: 86px; }
+  }
+  @media (max-width: 820px) {
+    h1 { font-size: 38px; }
+    h2 { font-size: 30px; }
+    .lead { font-size: 18px; }
+    .hero { padding-top: 52px; }
+    .stage { width: calc(100% - 24px); padding: 24px 14px 20px; border-radius: 22px 22px 0 0; margin-top: 40px; }
+    .window-bar { height: 28px; }
+    .window-title { font-size: 11px; }
+    .specs { padding: 48px 0; }
+    .specs .wrap { grid-template-columns: repeat(2, 1fr); row-gap: 36px; }
+    .spec b { font-size: 46px; }
+    .feature { padding: 68px 0; }
+    .feature .wrap,
+    .feature.has-shot .wrap,
+    .feature.flip.has-shot .wrap,
+    .install .grid,
+    .steps { grid-template-columns: 1fr; gap: 28px; }
+    .feature.flip .copy { order: 0; }
+    .visual .big { font-size: 74px; }
+    .dark, .install { padding: 76px 0; }
+    .faq { padding: 72px 0; }
+    .bar nav a.optional { display: none; }
+    .btn { min-width: 0; width: 100%; max-width: 340px; }
+    .box { padding: 26px; }
+    .box .btn { align-self: stretch; max-width: none; }
+  }
+  @media (max-width: 520px) {
+    .brand span { display: none; }
+    .bar nav { gap: 10px; }
+    .bar nav a.cta { padding: 7px 13px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <img src="assets/logo.svg" alt="" width="28" height="28">
+      <span>Claude MCP Manager</span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a class="nav-link optional" href="#features">Features</a>
+      <a class="nav-link optional" href="#how">How it works</a>
+      <a class="nav-link optional" href="#faq">FAQ</a>
+      <a class="nav-link optional" href="https://github.com/miou1107/claude-mcp-manager">GitHub</a>
+      <span class="lang-switch" aria-label="Language">
+        <a class="active" href="index.html" hreflang="en" lang="en" aria-current="page">English</a>
+        <a href="zh-tw/index.html" hreflang="zh-Hant-TW" lang="zh-Hant-TW">繁體中文</a>
+      </span>
+      <a class="cta" href="#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <img class="hero-logo" src="assets/logo.svg" alt="Claude MCP Manager logo" width="64" height="64">
+    <p class="eyebrow">For Claude Desktop · macOS &amp; Windows</p>
+    <h1>Remote MCP servers.<br>No JSON by hand.</h1>
+    <p class="lead">Add URL-based MCP servers to Claude Desktop from a local page, even without permission to install MCP servers in Claude.</p>
+    <div class="buttons">
+      <a class="btn primary" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-mac-arm64.zip">Download for macOS</a>
+      <a class="btn" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-win-x64.exe">Download for Windows</a>
+    </div>
+    <p class="meta">Free, MIT open source · Apple Silicon Macs &amp; Windows 10/11 (64-bit)</p>
+  </div>
+  <div class="stage">
+    <div class="window">
+      <div class="window-bar" aria-hidden="true">
+        <div class="window-dots"><span></span><span></span><span></span></div>
+        <span class="window-title">Claude MCP Manager</span>
+      </div>
+      <img src="assets/screens/en-1-list.png" width="1000" height="700" alt="Claude MCP Manager main page listing local and URL MCP servers, a profile picker showing alex@example.com, an Add MCP button, and a read-only list of built-in Claude extensions.">
+    </div>
+    <p class="cap">Opens in your browser and runs only on your computer. Close the tab when done and the program quits a few minutes later.</p>
+  </div>
+</section>
+
+<section class="specs" aria-label="Key numbers">
+  <div class="wrap">
+    <div class="spec"><b>0<small>lines</small></b><span>of JSON to edit by hand</span></div>
+    <div class="spec"><b>2<small>fields</small></b><span>name (optional) and URL</span></div>
+    <div class="spec"><b>1<small>click</small></b><span>to restart Claude</span></div>
+    <div class="spec"><b>$0</b><span>Free, MIT open source</span></div>
+  </div>
+</section>
+
+<section class="feature has-shot" id="features">
+  <div class="wrap">
+    <div class="copy">
+      <p class="tag">Add by URL</p>
+      <h2>Paste a URL.<br>Skip the config file.</h2>
+      <p class="body">If your Claude account has no permission to install MCP servers, Claude's settings give you nowhere to add one. Claude Desktop still reads <code>claude_desktop_config.json</code>, but hand-editing JSON is easy to break and the file only accepts local programs. Enter an HTTPS URL here, leave the name blank to fill it from the address, and the app writes the entry and connects it through a small local bridge.</p>
+    </div>
+    <div class="shot-card">
+      <div class="window">
+        <div class="window-bar" aria-hidden="true">
+          <div class="window-dots"><span></span><span></span><span></span></div>
+          <span class="window-title">Add MCP</span>
+        </div>
+        <img src="assets/screens/en-2-add.png" width="1000" height="700" loading="lazy" alt="Add MCP dialog with an optional Name field and an HTTPS MCP URL field filled with https://docs.example.com/mcp, plus Cancel and Install buttons.">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="feature flip has-shot">
+  <div class="wrap">
+    <div class="copy">
+      <p class="tag">Apply &amp; sign in</p>
+      <h2>One click to restart.<br>One sign-in for OAuth.</h2>
+      <p class="body">Edit a URL server's name or address, or remove any server from the list, then click Restart Claude in the green bar so changes load (Claude asks before closing). If a server requires OAuth sign-in, your browser opens the first time Claude uses it and the sign-in stays on your computer.</p>
+    </div>
+    <div class="shot-card">
+      <div class="window">
+        <div class="window-bar" aria-hidden="true">
+          <div class="window-dots"><span></span><span></span><span></span></div>
+          <span class="window-title">Claude MCP Manager</span>
+        </div>
+        <img src="assets/screens/en-3-installed.png" width="1000" height="700" loading="lazy" alt="Server list after installing docs, displaying a green banner that reads Installed docs. Restart Claude to apply. with a Restart Claude button.">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="feature">
+  <div class="wrap">
+    <div class="copy">
+      <p class="tag">Safe config edits</p>
+      <h2>Only the entry you touch.<br>Backed up every time.</h2>
+      <p class="body">Before every change, the app backs up <code>claude_desktop_config.json</code> and keeps the last 10 copies. It modifies only the single server entry you touched, leaves Claude's other settings intact, and refuses to write if the file is not valid JSON. Existing local-program servers are listed so you can delete them without exposing their command lines, alongside a read-only list of Claude's built-in desktop extensions.</p>
+    </div>
+    <div class="visual">
+      <div class="big">10<span class="bar-accent" aria-hidden="true"></span><small>config backups kept automatically before every change</small></div>
+    </div>
+  </div>
+</section>
+
+<section class="feature flip">
+  <div class="wrap">
+    <div class="copy">
+      <p class="tag">Profiles &amp; privacy</p>
+      <h2>Pick the right account.<br>Keep everything local.</h2>
+      <p class="body">If you run several Claude accounts with an account switcher, the profile picker lists each data folder by the email signed into it so you edit the right one. Emails are read from Claude's own files on your computer and never sent anywhere. The only network call the app makes on its own is checking GitHub for updates, which install in the background only after verifying the maintainer's digital signature.</p>
+    </div>
+    <div class="visual">
+      <div class="big">Local<span class="bar-accent" aria-hidden="true"></span><small>runs on your computer only, with signed updates from GitHub</small></div>
+    </div>
+  </div>
+</section>
+
+<section class="dark" id="how">
+  <div class="wrap">
+    <h2>Three steps to add a server.</h2>
+    <p class="sub">No install wizard and no admin rights. Close the tab when you are done and the program exits on its own a few minutes later.</p>
+    <div class="steps">
+      <div class="step">
+        <b>STEP 01</b>
+        <h3>Download and open</h3>
+        <p>Run the app and allow the first-launch system prompt once. It copies itself into a fixed folder in your user account, so you can delete the downloaded file afterwards.</p>
+      </div>
+      <div class="step">
+        <b>STEP 02</b>
+        <h3>Add the server URL</h3>
+        <p>Click Add MCP, paste the HTTPS URL (name is optional), and click Install.</p>
+      </div>
+      <div class="step">
+        <b>STEP 03</b>
+        <h3>Restart Claude</h3>
+        <p>Click Restart Claude in the green bar, confirm when Claude asks, then ask Claude to use the server.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="install" id="download">
+  <div class="wrap">
+    <h2>Download</h2>
+    <p class="sub">Free and MIT open source. Signed updates install automatically in the background and your servers keep working afterwards.</p>
+    <div class="grid">
+      <div class="box">
+        <div class="box-head">
+          <h3>macOS</h3>
+          <span class="badge">Apple Silicon only</span>
+        </div>
+        <p class="desc">Unzip the download and open "Claude MCP Manager". Intel Macs are not supported yet.</p>
+        <a class="btn primary" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-mac-arm64.zip">Download for macOS</a>
+        <p class="note"><strong>First launch:</strong> the app is not code-signed yet. If macOS says it "cannot verify the developer", open System Settings &gt; Privacy &amp; Security &gt; Open Anyway. Future background updates do not show this prompt again.</p>
+      </div>
+      <div class="box">
+        <div class="box-head">
+          <h3>Windows</h3>
+          <span class="badge">Windows 10/11 · 64-bit</span>
+        </div>
+        <p class="desc">Download and run the executable directly. No install wizard and no administrator rights needed.</p>
+        <a class="btn primary" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-win-x64.exe">Download for Windows</a>
+        <p class="note"><strong>First launch:</strong> the app is not code-signed yet. If you see "Windows protected your PC", click More info &gt; Run anyway. Future background updates do not show this prompt again.</p>
+      </div>
+    </div>
+    <a class="releases-link" href="https://github.com/miou1107/claude-mcp-manager/releases">View release notes on GitHub</a>
+  </div>
+</section>
+
+<section class="faq" id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <div class="list">
+      <details>
+        <summary>Why use this if Claude Desktop has Connectors?</summary>
+        <p>If your account has no permission to install MCP servers, you cannot add them in Claude's settings. Claude Desktop still loads servers from <code>claude_desktop_config.json</code>, and this tool edits that file safely and bridges remote URLs so they work there.</p>
+      </details>
+      <details>
+        <summary>Can it add local MCP servers installed with npx, uvx, or Docker?</summary>
+        <p>No. It only adds remote MCP servers that use an HTTPS URL. Local-program servers already in your config are listed and can be deleted, and their command lines are never shown.</p>
+      </details>
+      <details>
+        <summary>Does it manage Gmail, Google Drive, or other account connectors?</summary>
+        <p>No. Connectors tied to your Claude account stay in Claude Settings &gt; Connectors. Claude's built-in desktop extensions are listed on the page as read-only and cannot be removed here.</p>
+      </details>
+      <details>
+        <summary>Why is there a security warning on the first launch?</summary>
+        <p>The app is not code-signed yet. On macOS ("cannot verify the developer"), go to System Settings &gt; Privacy &amp; Security &gt; Open Anyway. On Windows ("Windows protected your PC"), click More info &gt; Run anyway. Updates installed by the app itself are checked against the maintainer's digital signature and do not trigger this warning again.</p>
+      </details>
+      <details>
+        <summary>Which systems are supported, and does it need admin rights?</summary>
+        <p>Apple Silicon Macs (Intel Macs are not supported yet) and 64-bit Windows 10 or 11. No install wizard or admin rights are required: on first run it copies itself into a fixed folder in your user account, and you can delete the downloaded file afterwards.</p>
+      </details>
+      <details>
+        <summary>Does it upload my config, email, or OAuth sign-in?</summary>
+        <p>No. Everything stays on your computer. Profile emails are read from Claude's own local files only to label the picker, OAuth sign-ins stay on your computer, and the only network call the app makes on its own is checking GitHub for a newer release.</p>
+      </details>
+      <details>
+        <summary>Is it free, and is it made by Anthropic?</summary>
+        <p>It is free and open source under the MIT license, and it is an independent project, not an official Anthropic product.</p>
+      </details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <span>Claude MCP Manager</span>
+      <a href="https://github.com/miou1107/claude-mcp-manager">Source on GitHub</a>
+      <a href="https://github.com/miou1107/claude-mcp-manager/releases">Release notes</a>
+    </div>
+    <p class="disclaimer">Independent open-source project (MIT). Not an official Anthropic product.</p>
+    <div class="langs">
+      <a href="index.html" hreflang="en" lang="en" aria-current="page">English</a>
+      <a href="zh-tw/index.html" hreflang="zh-Hant-TW" lang="zh-Hant-TW">繁體中文</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

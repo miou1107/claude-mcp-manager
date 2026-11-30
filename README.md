@@ -2,7 +2,9 @@
 
 Add a remote MCP server to Claude Desktop with only a name and a URL.
 
-Some Claude plans turn off custom connectors and desktop extensions. Claude Desktop still loads the
+Homepage: https://miou1107.github.io/claude-mcp-manager/
+
+If your Claude account has no permission to install MCP servers, Claude Desktop still loads the
 servers listed in `claude_desktop_config.json`, so this small program edits that file for you and
 connects each URL through a local bridge. It opens a page in your browser where you can list, add,
 edit and delete MCP servers.
@@ -120,7 +122,7 @@ MIT
 
 ## 中文說明
 
-Claude MCP Manager 讓 Claude 桌面版加入遠端 MCP 網址，Team 方案關閉自訂連接器時也能使用。
+Claude MCP Manager 讓 Claude 桌面版加入遠端 MCP 網址，沒有安裝 MCP 的權限也能使用。介紹頁：https://miou1107.github.io/claude-mcp-manager/zh-tw/
 
 1. Mac 下載 `claude-mcp-manager-mac-arm64.zip`，解壓縮後打開 Claude MCP Manager；Windows 下載 `claude-mcp-manager-win-x64.exe` 後直接執行。
 2. 第一次打開時，Mac 會顯示無法驗證開發者，到「系統設定 > 隱私權與安全性」按「強制打開」；Windows 會顯示「Windows 已保護您的電腦」，按「其他資訊 > 仍要執行」。

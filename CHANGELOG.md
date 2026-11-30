@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **Homepage**: https://miou1107.github.io/claude-mcp-manager/ introduces the app in English and Traditional Chinese, with download links and first-launch steps.
+
 ## [0.1.1] - 2026-11-30
 
 - **Profile picker**: with several Claude accounts on one computer, the picker lists each profile by the email it is signed in with, instead of a folder name such as Claude_Profile2. A profile that is not signed in still shows its folder name.
