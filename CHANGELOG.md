@@ -13,3 +13,4 @@ First release.
 - **Automatic updates**: new versions install themselves in the background, only when the release is
   signed by the maintainer's key.
 - **English and Traditional Chinese**: the page follows the browser language.
+- **App icon**: the macOS app and the manager page's browser tab show the Claude MCP Manager logo.

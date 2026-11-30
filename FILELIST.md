@@ -23,7 +23,10 @@
 | `scripts/build.mjs` | Builds `dist/`: macOS `.app` zip, Windows `.exe`, `SHA256SUMS` |
 | `scripts/release.mjs` | Signs and publishes a GitHub Release |
 | `scripts/release-keygen.mjs` | Creates the release signing key (once) |
-| `scripts/embed-ui.mjs` | Embeds the page into `src/generated/ui.js` |
+| `scripts/embed-ui.mjs` | Embeds the page and logo into `src/generated/ui.js` |
+| `scripts/make-icons.mjs` | Regenerates `assets/AppIcon.icns` and `assets/icon.ico` from the logo SVGs (macOS) |
+| `assets/logo.svg`, `assets/logo-macos.svg` | App logo (full tile, and with the macOS icon margin) |
+| `assets/AppIcon.icns`, `assets/icon.ico` | Generated app icons for macOS and Windows |
 | `scripts/privacy-scan.mjs` | Blocks pushes that contain personal or company details |
 | `.githooks/pre-push` | Runs the privacy scan before every push |
 | `docs/prototype/index.html` | Approved screen prototype (fake sample data) |

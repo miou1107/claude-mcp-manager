@@ -1,7 +1,7 @@
 // HTTP server behind the manager page. Binds to 127.0.0.1 only; every /api call needs the
 // session token and a local Host header, so other sites in the browser cannot reach it.
 import http from "node:http";
-import UI_HTML from "./generated/ui.js";
+import UI_HTML, { LOGO_SVG } from "./generated/ui.js";
 import { readProfile, addEntry, editEntry, deleteEntry, ConfigError } from "./config.js";
 import { APP_ID } from "./platform.js";
 
@@ -39,6 +39,11 @@ export function createManagerServer({ token, exe, profiles, restartClaude, onAct
     if (!localHost(req.headers.host, port)) { send(res, 403, { error: "forbidden" }); return; }
 
     if (url.pathname === "/api/ping") { send(res, 200, { app: APP_ID }); return; }
+    if (url.pathname === "/favicon.svg" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "max-age=86400" });
+      res.end(LOGO_SVG);
+      return;
+    }
 
     if (url.pathname === "/" && req.method === "GET") {
       res.writeHead(200, {

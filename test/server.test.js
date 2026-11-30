@@ -142,3 +142,15 @@ test("the page is served as HTML", async () => {
     assert.match(r.text, /MCP Manager/);
   } finally { s.close(); }
 });
+
+test("the page has the app logo as its tab icon", async () => {
+  const s = await start();
+  try {
+    const page = await req(s.port, "GET", "/", { token: null });
+    assert.match(page.text, /<link rel="icon" href="\/favicon.svg"/);
+    const icon = await req(s.port, "GET", "/favicon.svg", { token: null });
+    assert.equal(icon.status, 200);
+    assert.match(icon.type, /image\/svg\+xml/);
+    assert.match(icon.text, /#2f5bd3/);
+  } finally { s.close(); }
+});
