@@ -2,9 +2,10 @@
 # that platform's own toolchain (smallest output, no cross-compiling). Release signing stays off CI:
 # the maintainer signs SHA256SUMS locally with the private key, which never touches GitHub.
 #
-# Linux and Windows run on every push and PR. macOS runners are frequently unavailable on GitHub and
-# get queue-cancelled through no fault of the code, so macOS runs only on demand (Actions tab →
-# "Run workflow") to avoid marking every push red.
+# All three OSes build on every push and PR. macOS runners are frequently unavailable on GitHub and
+# can be queue-cancelled through no fault of the code, so the macOS job is `continue-on-error`: it is
+# attempted every time but never fails the overall run or blocks a merge. Linux and Windows are the
+# checks that must pass.
 name: CI
 
 on:
@@ -20,10 +21,13 @@ jobs:
   build:
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # macOS is non-blocking: a missing runner or failure there does not fail the run.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - name: Install the Rust toolchain
@@ -54,30 +58,4 @@ jobs:
           path: |
             target/release/claude-mcp-manager
             target/release/claude-mcp-manager.exe
-          if-no-files-found: ignore
-
-  # macOS: on demand only (runners are often unavailable). Does not block the normal checks.
-  build-macos:
-    name: build (macos-latest)
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install the Rust toolchain
-        run: rustup toolchain install stable --profile minimal
-      - name: Test
-        run: cargo test --release
-      - name: Build
-        run: cargo build --release
-      - name: Report binary size
-        run: |
-          f=target/release/claude-mcp-manager
-          ls -l "$f"
-          python3 -c "import os;print(f'{os.path.getsize(\"$f\")/1048576:.2f} MB')"
-      - name: Upload the binary
-        uses: actions/upload-artifact@v4
-        with:
-          name: claude-mcp-manager-macOS
-          path: target/release/claude-mcp-manager
           if-no-files-found: ignore
