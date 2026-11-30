@@ -1,6 +1,11 @@
 # Builds and tests the Rust program on each OS natively, so the per-platform binary is produced by
 # that platform's own toolchain (smallest output, no cross-compiling). Release signing stays off CI:
 # the maintainer signs SHA256SUMS locally with the private key, which never touches GitHub.
+#
+# All three OSes build on every push and PR. macOS runners are frequently unavailable on GitHub and
+# can be queue-cancelled through no fault of the code, so the macOS job is `continue-on-error`: it is
+# attempted every time but never fails the overall run or blocks a merge. Linux and Windows are the
+# checks that must pass.
 name: CI
 
 on:
@@ -16,16 +21,17 @@ jobs:
   build:
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # macOS is non-blocking: a missing runner or failure there does not fail the run.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
-
       - name: Install the Rust toolchain
         run: rustup toolchain install stable --profile minimal
-
       - name: Cache cargo
         uses: actions/cache@v4
         with:
@@ -34,13 +40,10 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
-
       - name: Test
         run: cargo test --release
-
       - name: Build
         run: cargo build --release
-
       - name: Report binary size
         shell: bash
         run: |
@@ -48,7 +51,6 @@ jobs:
           [ -f "$f.exe" ] && f="$f.exe"
           ls -l "$f"
           python3 -c "import os;print(f'{os.path.getsize(\"$f\")/1048576:.2f} MB')"
-
       - name: Upload the binary
         uses: actions/upload-artifact@v4
         with:
