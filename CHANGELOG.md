@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Version and update button**: the manager page shows the installed version under the title (for example `v0.1.1`). When a newer release is out, an Update button appears next to it; pressing it installs the release and the page offers to restart Claude. Opening the page no longer installs an update by itself; Claude's background updates once a day are unchanged.
 - **Docs**: `RELEASING.md` — maintainer handoff for signing and publishing a release on the key machine.
 
 ## [0.1.2] - 2026-12-01

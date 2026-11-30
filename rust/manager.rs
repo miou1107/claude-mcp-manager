@@ -4,7 +4,7 @@ use crate::platform::{install_dir, installed_executable};
 use crate::{install, server, util, version};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tiny_http::Server;
 
@@ -83,11 +83,20 @@ pub fn run_manager() {
         util::open_browser(&url);
     }
 
+    // Look up the latest release for the page; installing it is the user's choice (the update
+    // button). Bridges started by Claude still update by themselves once a day.
+    let update = Arc::new(Mutex::new(server::UpdateState::default()));
     if std::env::var("CMM_NO_UPDATE").is_err() {
-        std::thread::spawn(|| {
-            let r = crate::updater::check_for_update(version::VERSION);
-            util::log("manager", &format!("update check: {r}"));
+        let shared = update.clone();
+        std::thread::spawn(move || {
+            let r = crate::updater::latest_tag();
+            util::log("manager", &format!("latest release: {r:?}"));
+            let mut st = shared.lock().unwrap();
+            st.latest = r.ok();
+            st.checked = true;
         });
+    } else {
+        update.lock().unwrap().checked = true;
     }
 
     let ctx = server::Ctx {
@@ -95,6 +104,7 @@ pub fn run_manager() {
         exe: installed_executable(),
         port,
         last_beat: last_beat.clone(),
+        update,
     };
 
     loop {
@@ -108,7 +118,9 @@ pub fn run_manager() {
                 } else {
                     now - started > NO_PAGE_MS
                 };
-                if idle {
+                // An update started from the page finishes even if the page was closed meanwhile.
+                let updating = ctx.update.lock().map(|st| st.updating).unwrap_or(false);
+                if idle && !updating {
                     let _ = std::fs::remove_file(session_file());
                     std::process::exit(0);
                 }

@@ -14,6 +14,8 @@ const APPROVED_ADDITIONS = [
   "Claude 設定檔無法讀取，未做任何修改",
   "Claude 未自動開啟，請手動開啟",
   "授權完成", "可關閉此頁，回到 Claude", "授權未完成", "請關閉此頁，回到 Claude 再試一次",
+  // Version and update button, prototype approved by the owner on 2026-12-01.
+  "版本更新", "更新中…", "已更新至 v0.1.2，重新啟動 Claude 後生效",
 ];
 const approved = (p) => prototype.includes(p) || APPROVED_ADDITIONS.some((a) => a.includes(p));
 
