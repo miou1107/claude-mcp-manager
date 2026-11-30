@@ -63,3 +63,6 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/util.rs` | Logging to stderr, private file writes, opening the browser, HTTPS agent (OS TLS) |
 | `.cargo/config.toml` | Windows-GNU build flags |
 | `.github/workflows/ci.yml` | Builds and tests on Windows, macOS and Linux; uploads each binary |
+| `.github/workflows/release.yml` | On a `v*` tag, builds the binaries, packages the macOS `.app`, and opens a draft release with `SHA256SUMS` |
+| `assets/Info.plist.template` | macOS `.app` Info.plist, version filled in at release time |
+| `scripts/sign-release.mjs` | Signs a draft release's `SHA256SUMS` locally with the release key and publishes it |

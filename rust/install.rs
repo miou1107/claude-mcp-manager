@@ -121,22 +121,58 @@ pub fn self_install(version: &str) -> InstallResult {
             return InstallResult::KeptNewer(have);
         }
     }
-    // Windows / Linux: copy the file into place (macOS ships a .app bundle; handled by the updater).
-    let staging = dir.join(format!(
-        "staging-{}.exe",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis()
-    ));
-    if let Err(e) = fs::copy(&exe, &staging) {
-        return InstallResult::Error(e.to_string());
-    }
-    match swap_file(&staging, &target) {
-        Ok(()) => {
-            record_installed_version(&dir, version);
-            InstallResult::Installed(target)
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+
+    // macOS ships a .app bundle: copy the whole bundle, not just the binary.
+    #[cfg(target_os = "macos")]
+    {
+        use crate::platform::installed_bundle;
+        // The running binary is <bundle>.app/Contents/MacOS/<bin>; the bundle is three levels up.
+        let bundle = match exe.ancestors().nth(3) {
+            Some(b) if b.extension().map(|e| e == "app").unwrap_or(false) => b.to_path_buf(),
+            _ => return InstallResult::Skipped("no_bundle"),
+        };
+        let staging = dir.join(format!("staging-{millis}.app"));
+        let _ = fs::remove_dir_all(&staging);
+        // `ditto` copies a bundle faithfully (symlinks, resource forks).
+        let copied = std::process::Command::new("ditto")
+            .arg(&bundle)
+            .arg(&staging)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if !copied {
+            return InstallResult::Error("could not copy the app bundle".into());
         }
-        Err(e) => InstallResult::Error(e.to_string()),
+        let _ = std::process::Command::new("xattr")
+            .args(["-dr", "com.apple.quarantine"])
+            .arg(&staging)
+            .status();
+        return match swap_file(&staging, &installed_bundle()) {
+            Ok(()) => {
+                record_installed_version(&dir, version);
+                InstallResult::Installed(target)
+            }
+            Err(e) => InstallResult::Error(e.to_string()),
+        };
+    }
+
+    // Windows / Linux: a single binary; copy it into place.
+    #[cfg(not(target_os = "macos"))]
+    {
+        let staging = dir.join(format!("staging-{millis}.exe"));
+        if let Err(e) = fs::copy(&exe, &staging) {
+            return InstallResult::Error(e.to_string());
+        }
+        match swap_file(&staging, &target) {
+            Ok(()) => {
+                record_installed_version(&dir, version);
+                InstallResult::Installed(target)
+            }
+            Err(e) => InstallResult::Error(e.to_string()),
+        }
     }
 }
