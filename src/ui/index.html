@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP Manager</title>
+<style>
+/* Layout: one centered work column, header bar with profile picker and add button, two lists stacked */
+:root {
+  --bg: #f3f5f8;
+  --panel: #ffffff;
+  --fg: #1b2230;
+  --muted: #5d6779;
+  --line: #dde2ea;
+  --accent: #2f5bd3;
+  --accent-fg: #ffffff;
+  --accent-soft: #e6ecfb;
+  --chip-url: #e3f2ec;
+  --chip-url-fg: #1d6b4a;
+  --chip-local: #eef0f4;
+  --chip-local-fg: #4a5466;
+  --danger: #c53b3b;
+  --danger-soft: #fbe9e9;
+  --ok-soft: #e8f4ee;
+  --ok-fg: #1d6b4a;
+  --shadow: 0 10px 30px rgba(20, 30, 50, .18);
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161d; --panel: #1a2029; --fg: #e6eaf1; --muted: #9aa4b5; --line: #2b3340;
+    --accent: #6f93f2; --accent-fg: #0e1420; --accent-soft: #223152;
+    --chip-url: #173528; --chip-url-fg: #7fd1a8; --chip-local: #262d38; --chip-local-fg: #b4bdcc;
+    --danger: #f07a7a; --danger-soft: #3a1f22; --ok-soft: #173528; --ok-fg: #7fd1a8;
+    --shadow: 0 10px 30px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161d; --panel: #1a2029; --fg: #e6eaf1; --muted: #9aa4b5; --line: #2b3340;
+  --accent: #6f93f2; --accent-fg: #0e1420; --accent-soft: #223152;
+  --chip-url: #173528; --chip-url-fg: #7fd1a8; --chip-local: #262d38; --chip-local-fg: #b4bdcc;
+  --danger: #f07a7a; --danger-soft: #3a1f22; --ok-soft: #173528; --ok-fg: #7fd1a8;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px;
+}
+.wrap { max-width: 880px; margin: 0 auto; display: grid; gap: 20px; }
+header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: .01em; }
+.tagline { margin: 2px 0 0; color: var(--muted); font-family: var(--font-mono); font-size: 13px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+label.picker { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+select, input {
+  font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 7px 10px; min-width: 0;
+}
+input { width: 100%; }
+input.mono, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+button {
+  font: inherit; font-size: 14px; border-radius: 8px; padding: 7px 14px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
+button.primary:hover { filter: brightness(1.06); }
+button.danger { color: var(--danger); }
+button.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.small { padding: 4px 10px; font-size: 13px; }
+
+.banner {
+  display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between;
+  background: var(--ok-soft); color: var(--ok-fg); border-radius: 10px; padding: 10px 14px; font-weight: 500;
+}
+.banner .acts { display: flex; gap: 8px; }
+
+section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.panel-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.panel-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+.panel-note { color: var(--muted); font-size: 13px; margin-left: auto; }
+ul.rows { list-style: none; margin: 0; padding: 0; }
+.row {
+  display: grid; grid-template-columns: minmax(110px, 160px) 84px minmax(0, 1fr) auto;
+  gap: 12px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line);
+}
+.row:first-child { border-top: 0; }
+.row.ext { grid-template-columns: minmax(0, 1fr) auto; }
+.name { font-weight: 500; overflow-wrap: anywhere; }
+.src { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.chip { justify-self: start; font-size: 12.5px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.chip.url { background: var(--chip-url); color: var(--chip-url-fg); }
+.chip.local { background: var(--chip-local); color: var(--chip-local-fg); }
+.chip.dir { background: var(--accent-soft); color: var(--accent); }
+.acts { display: flex; gap: 6px; }
+.row.fresh { animation: flash 1.6s ease-out; }
+@keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
+.empty { padding: 22px 18px; color: var(--muted); }
+.foot { color: var(--muted); font-size: 13px; text-align: center; }
+
+.overlay {
+  position: fixed; inset: 0; background: rgba(10, 14, 22, .45); display: grid; place-items: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  z-index: 20;
+}
+.dialog {
+  width: min(460px, 100%); background: var(--panel); border-radius: 14px; box-shadow: var(--shadow);
+  padding: 20px; display: grid; gap: 14px;
+}
+.dialog h3 { margin: 0; font-size: 18px; }
+.field { display: grid; gap: 6px; }
+.field > span { font-size: 14px; font-weight: 500; }
+.hint { color: var(--muted); font-size: 12.5px; }
+.err { color: var(--danger); font-size: 13px; }
+.dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.confirm-text { margin: 0; font-size: 16px; }
+
+@media (max-width: 620px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name chip" "src src" "acts acts"; gap: 6px 12px; }
+  .row .name { grid-area: name; } .row .chip { grid-area: chip; justify-self: end; }
+  .row .src { grid-area: src; } .row .acts { grid-area: acts; }
+  .row.ext { grid-template-areas: none; }
+  .row.ext .chip { justify-self: end; }
+  .panel-note { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .row.fresh { animation: none; } }
+</style>
+<style>
+/* The prototype ran where [hidden] was already forced; outside it the .overlay/.banner display rules win. */
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 data-i18n="title"></h1>
+      <p class="tagline">for Claude Desktop</p>
+    </div>
+    <div class="tools">
+      <label class="picker" for="profile"><span data-i18n="profile"></span>
+        <select id="profile"></select>
+      </label>
+      <button class="primary" id="addBtn" type="button" data-i18n="addMcp"></button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden>
+    <span id="bannerText"></span>
+    <span class="acts">
+      <button class="small" type="button" id="restartBtn" data-i18n="restartClaude"></button>
+    </span>
+  </div>
+
+  <section class="panel" aria-labelledby="mineTitle">
+    <div class="panel-head">
+      <h2 id="mineTitle" data-i18n="mineTitle"></h2>
+      <span class="count" id="mineCount"></span>
+    </div>
+    <ul class="rows" id="mineList"></ul>
+  </section>
+
+  <section class="panel" aria-labelledby="extTitle">
+    <div class="panel-head">
+      <h2 id="extTitle" data-i18n="extTitle"></h2>
+      <span class="count" id="extCount"></span>
+    </div>
+    <ul class="rows" id="extList"></ul>
+  </section>
+
+  <p class="foot" data-i18n="footer"></p>
+</div>
+
+<div class="overlay" id="formOverlay" hidden>
+  <form class="dialog" id="form" novalidate>
+    <h3 id="formTitle"></h3>
+    <label class="field" for="fName">
+      <span data-i18n="name"></span>
+      <input id="fName" autocomplete="off" placeholder="example">
+      <span class="err" id="fNameErr" hidden data-i18n="dupName"></span>
+    </label>
+    <label class="field" for="fSource">
+      <span data-i18n="mcpUrl"></span>
+      <input id="fSource" class="mono" autocomplete="off" placeholder="https://example.com/mcp">
+      <span class="err" id="fSourceErr" hidden data-i18n="badUrl"></span>
+    </label>
+    <div class="buttons">
+      <button type="button" id="formCancel" data-i18n="cancel"></button>
+      <button type="submit" class="primary" id="formSubmit"></button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="confirmOverlay" hidden>
+  <div class="dialog" role="alertdialog" aria-labelledby="confirmText">
+    <p class="confirm-text" id="confirmText"></p>
+    <div class="buttons">
+      <button type="button" id="confirmCancel" data-i18n="cancel"></button>
+      <button type="button" class="danger-fill" id="confirmOk"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Strings: zh is the approved prototype text verbatim plus additions the owner approved on
+// 2026-11-30; en is the owner-approved English table.
+const STR = {
+  en: {
+    title: "MCP Manager",
+    profile: "Profile",
+    addMcp: "Add MCP",
+    restartClaude: "Restart Claude",
+    mineTitle: "Your MCP servers",
+    extTitle: "Built-in Claude extensions (can't be removed)",
+    footer: "Account connectors are in Claude Settings > Connectors",
+    name: "Name",
+    mcpUrl: "MCP URL",
+    dupName: "This name is already in use. Choose another.",
+    badUrl: "Enter a URL that starts with https://",
+    cancel: "Cancel",
+    install: "Install",
+    save: "Save",
+    editTitle: (n) => "Edit " + n,
+    chipUrl: "URL",
+    chipLocal: "Local program",
+    edit: "Edit",
+    del: "Delete",
+    emptyMine: "No MCP servers installed yet",
+    emptyExt: "No extensions in this profile",
+    chipDir: "Extensions folder",
+    installed: (n) => "Installed " + n + ". Restart Claude to apply.",
+    saved: (n) => "Saved " + n + ". Restart Claude to apply.",
+    deleted: (n) => "Deleted " + n + ". Restart Claude to apply.",
+    confirmDelete: (n) => "Delete " + n + "?",
+    confirmRestart: "Claude will restart. Conversations in progress will be interrupted.",
+    restart: "Restart",
+    restarted: "Claude restarted",
+    errorGeneric: "Something went wrong. Please try again.",
+    errorBadConfig: "Claude's settings file could not be read, so nothing was changed.",
+    restartManual: "Claude did not reopen. Please open Claude yourself.",
+  },
+  zh: {
+    title: "MCP 管理",
+    profile: "設定檔",
+    addMcp: "新增 MCP",
+    restartClaude: "重新啟動 Claude",
+    mineTitle: "自行安裝的 MCP",
+    extTitle: "Claude 內建擴充功能(無法移除)",
+    footer: "帳號上的連接器，請至 Claude 設定 > 連接器查看",
+    name: "名稱",
+    mcpUrl: "MCP 網址",
+    dupName: "已有相同名稱，請改用其他名稱",
+    badUrl: "請輸入 https:// 開頭的網址",
+    cancel: "取消",
+    install: "安裝",
+    save: "儲存",
+    editTitle: (n) => "修改 " + n,
+    chipUrl: "網址",
+    chipLocal: "本機程式",
+    edit: "修改",
+    del: "刪除",
+    emptyMine: "尚未安裝任何 MCP",
+    emptyExt: "此設定檔沒有擴充功能",
+    chipDir: "擴充目錄",
+    installed: (n) => "已安裝 " + n + "，重新啟動 Claude 後生效",
+    saved: (n) => "已儲存 " + n + "，重新啟動 Claude 後生效",
+    deleted: (n) => "已刪除 " + n + "，重新啟動 Claude 後生效",
+    confirmDelete: (n) => "確定刪除 " + n + "？",
+    confirmRestart: "即將重新啟動 Claude，進行中的對話將中斷",
+    restart: "重新啟動",
+    restarted: "已重新啟動 Claude",
+    errorGeneric: "操作失敗，請再試一次",
+    errorBadConfig: "Claude 設定檔無法讀取，未做任何修改",
+    restartManual: "Claude 未自動開啟，請手動開啟",
+  },
+};
+const LANG = /^zh/i.test(navigator.language || "") ? "zh" : "en";
+const T = (k, ...a) => {
+  const v = (STR[LANG] && STR[LANG][k] !== undefined) ? STR[LANG][k] : STR.en[k];
+  return typeof v === "function" ? v(...a) : v;
+};
+document.documentElement.lang = LANG === "zh" ? "zh-Hant" : "en";
+document.title = T("title");
+document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = T(el.dataset.i18n); });
+
+const $ = (id) => document.getElementById(id);
+// The session token arrives in the address; keep it for reloads but take it out of the address bar.
+const TOKEN = new URLSearchParams(location.search).get("t") || sessionStorage.getItem("cmm-token") || "";
+if (TOKEN) sessionStorage.setItem("cmm-token", TOKEN);
+if (location.search) history.replaceState(null, "", location.pathname);
+let profiles = [];
+let profile = null;
+let editing = null;   // name being edited, or null when adding
+let freshName = null;
+let confirmAction = null;
+
+async function api(method, path, body) {
+  const r = await fetch(path, {
+    method,
+    headers: { "x-cmm-token": TOKEN, ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data = {};
+  try { data = await r.json(); } catch { /* empty */ }
+  if (!r.ok) { const e = new Error(data.error || "http_" + r.status); e.code = data.error; throw e; }
+  return data;
+}
+
+function current() { return profiles.find((p) => p.name === profile) || { entries: [], extensions: [] }; }
+
+async function load() {
+  const data = await api("GET", "/api/state");
+  profiles = data.profiles || [];
+  const sel = $("profile");
+  const keep = profile;
+  sel.innerHTML = "";
+  profiles.forEach((p) => {
+    const o = document.createElement("option");
+    o.value = p.name; o.textContent = p.name;
+    sel.appendChild(o);
+  });
+  profile = profiles.some((p) => p.name === keep) ? keep : (profiles[0] && profiles[0].name);
+  sel.value = profile || "";
+  render();
+  showProfileError();
+}
+
+$("profile").addEventListener("change", (e) => { profile = e.target.value; $("banner").hidden = true; render(); showProfileError(); });
+
+// A profile whose settings file cannot be read is shown as such, not as an empty list.
+function showProfileError() {
+  if (current().error) showError({ code: current().error === "invalid_json" ? "invalid_json" : "" });
+}
+
+function render() {
+  const d = current();
+  $("mineCount").textContent = d.entries.length;
+  $("extCount").textContent = d.extensions.length;
+  const ml = $("mineList"); ml.innerHTML = "";
+  if (!d.entries.length) {
+    const li = document.createElement("li"); li.className = "empty"; li.textContent = T("emptyMine"); ml.appendChild(li);
+  }
+  d.entries.forEach((s) => {
+    const isUrl = s.type === "url";
+    const li = document.createElement("li");
+    li.className = "row" + (s.name === freshName ? " fresh" : "");
+    const name = document.createElement("span"); name.className = "name"; name.textContent = s.name;
+    const chip = document.createElement("span"); chip.className = "chip " + (isUrl ? "url" : "local");
+    chip.textContent = isUrl ? T("chipUrl") : T("chipLocal");
+    const src = document.createElement("span"); src.className = "src mono";
+    if (isUrl) { src.textContent = s.source; src.title = s.source; }
+    const acts = document.createElement("span"); acts.className = "acts";
+    if (isUrl) {
+      const b = document.createElement("button"); b.className = "small"; b.type = "button";
+      b.textContent = T("edit"); b.addEventListener("click", () => openForm(s)); acts.appendChild(b);
+    }
+    const del = document.createElement("button"); del.className = "small danger"; del.type = "button";
+    del.textContent = T("del"); del.addEventListener("click", () => askDelete(s.name)); acts.appendChild(del);
+    li.append(name, chip, src, acts);
+    ml.appendChild(li);
+  });
+  const el = $("extList"); el.innerHTML = "";
+  if (!d.extensions.length) {
+    const li = document.createElement("li"); li.className = "empty"; li.textContent = T("emptyExt"); el.appendChild(li);
+  }
+  d.extensions.forEach((n) => {
+    const li = document.createElement("li"); li.className = "row ext";
+    const name = document.createElement("span"); name.className = "name"; name.textContent = n;
+    const chip = document.createElement("span"); chip.className = "chip dir"; chip.textContent = T("chipDir");
+    li.append(name, chip);
+    el.appendChild(li);
+  });
+  freshName = null;
+}
+
+function openForm(s) {
+  editing = s ? s.name : null;
+  $("formTitle").textContent = s ? T("editTitle", s.name) : T("addMcp");
+  $("fName").value = s ? s.name : "";
+  $("fSource").value = s ? s.source : "";
+  $("formSubmit").textContent = s ? T("save") : T("install");
+  $("fSourceErr").hidden = true; $("fNameErr").hidden = true;
+  $("formOverlay").hidden = false;
+  $("fName").focus();
+}
+function closeForm() { $("formOverlay").hidden = true; }
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const list = current().entries;
+  const src = $("fSource").value.trim();
+  const urlOk = /^https:\/\/[^\s/]+\.[^\s]+/.test(src);
+  $("fSourceErr").hidden = urlOk;
+  const typed = $("fName").value.trim();
+  const dup = typed !== "" && list.some((s) => s.name === typed && s.name !== editing);
+  $("fNameErr").hidden = !dup;
+  if (!urlOk || dup) return;
+  $("formSubmit").disabled = true;
+  try {
+    let r;
+    if (editing !== null) {
+      r = await api("PUT", "/api/entries", { profile, oldName: editing, name: typed, url: src });
+      showBanner(T("saved", r.name));
+    } else {
+      r = await api("POST", "/api/entries", { profile, name: typed, url: src });
+      showBanner(T("installed", r.name));
+    }
+    freshName = r.name;
+    closeForm();
+    await load();
+  } catch (err) {
+    if (err.code === "invalid_url") $("fSourceErr").hidden = false;
+    else if (err.code === "duplicate_name") $("fNameErr").hidden = false;
+    else { closeForm(); showError(err); }
+  } finally {
+    $("formSubmit").disabled = false;
+  }
+});
+$("formCancel").addEventListener("click", closeForm);
+
+function askConfirm(text, okLabel, fn) {
+  $("confirmText").textContent = text;
+  $("confirmOk").textContent = okLabel;
+  confirmAction = fn;
+  $("confirmOverlay").hidden = false;
+  $("confirmCancel").focus();
+}
+$("confirmCancel").addEventListener("click", () => { $("confirmOverlay").hidden = true; });
+$("confirmOk").addEventListener("click", () => { $("confirmOverlay").hidden = true; if (confirmAction) confirmAction(); });
+
+function askDelete(n) {
+  askConfirm(T("confirmDelete", n), T("del"), async () => {
+    try {
+      await api("DELETE", "/api/entries", { profile, name: n });
+      showBanner(T("deleted", n));
+      await load();
+    } catch (err) { showError(err); }
+  });
+}
+
+function showBanner(t) {
+  $("bannerText").textContent = t;
+  $("restartBtn").hidden = false;
+  $("banner").hidden = false;
+}
+function showError(err) {
+  $("bannerText").textContent = err && err.code === "invalid_json" ? T("errorBadConfig") : T("errorGeneric");
+  $("restartBtn").hidden = true;
+  $("banner").hidden = false;
+}
+$("restartBtn").addEventListener("click", () => {
+  askConfirm(T("confirmRestart"), T("restart"), async () => {
+    $("restartBtn").disabled = true;
+    try {
+      const r = await api("POST", "/api/restart");
+      $("bannerText").textContent = r.reopened ? T("restarted") : T("restartManual");
+      $("restartBtn").hidden = true;
+    } catch (err) { showError(err); }
+    finally { $("restartBtn").disabled = false; }
+  });
+});
+$("addBtn").addEventListener("click", () => openForm());
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeForm(); $("confirmOverlay").hidden = true; }
+});
+
+// Keeps the local program running while this page is open.
+const beat = () => fetch("/api/heartbeat", { method: "POST", headers: { "x-cmm-token": TOKEN } }).catch(() => {});
+beat();
+setInterval(beat, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
+load().catch(showError);
+</script>
+</body>
+</html>

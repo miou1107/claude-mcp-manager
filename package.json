@@ -1,0 +1,21 @@
+{
+  "name": "claude-mcp-manager",
+  "version": "0.1.0",
+  "description": "Add remote MCP servers to Claude Desktop by name and URL.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "repository": "github:miou1107/claude-mcp-manager",
+  "scripts": {
+    "test": "node --test test/",
+    "start": "node src/main.js",
+    "build": "node scripts/build.mjs",
+    "privacy-scan": "node scripts/privacy-scan.mjs",
+    "pretest": "node scripts/embed-ui.mjs",
+    "prestart": "node scripts/embed-ui.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "jsonc-parser": "3.3.1"
+  }
+}

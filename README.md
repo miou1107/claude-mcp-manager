@@ -1,0 +1,128 @@
+# Claude MCP Manager
+
+Add a remote MCP server to Claude Desktop with only a name and a URL.
+
+Some Claude plans turn off custom connectors and desktop extensions. Claude Desktop still loads the
+servers listed in `claude_desktop_config.json`, so this small program edits that file for you and
+connects each URL through a local bridge. It opens a page in your browser where you can list, add,
+edit and delete MCP servers.
+
+## Download
+
+From the [latest release](https://github.com/miou1107/claude-mcp-manager/releases/latest):
+
+| System | File |
+|---|---|
+| macOS (Apple Silicon; Intel Macs are not supported yet) | `claude-mcp-manager-mac-arm64.zip`, unzip and open `Claude MCP Manager` |
+| Windows 10/11 | `claude-mcp-manager-win-x64.exe`, run it |
+
+The program copies itself to a fixed folder on first run, so the downloaded file can be deleted
+afterwards:
+
+- macOS: `~/Library/Application Support/claude-mcp-manager/`
+- Windows: `%LOCALAPPDATA%\claude-mcp-manager\`
+
+### First launch warning
+
+The app is not code-signed yet, so the system warns the first time:
+
+- macOS: "cannot verify the developer". Open System Settings > Privacy & Security and click
+  **Open Anyway**.
+- Windows: "Windows protected your PC". Click **More info** > **Run anyway**.
+
+Updates downloaded by the program itself do not show this warning again.
+
+## Using it
+
+1. Open the app. Your browser shows the manager page.
+2. Click **Add MCP**, enter a name (optional) and the MCP URL (`https://...`), click **Install**.
+3. Click **Restart Claude** in the green bar. Claude asks before closing; conversations in progress
+   are interrupted.
+4. If the server needs a sign-in, Claude's first use of it opens the browser to sign in once.
+
+When you are done, close the tab; the program stops on its own a few minutes later.
+
+- **Profile**: one entry per Claude data folder found (account switchers keep several).
+- **Your MCP servers**: URL entries can be edited; other entries (local programs) can only be deleted,
+  and their commands are never shown.
+- **Built-in Claude extensions**: read-only list of installed desktop extensions.
+- Account connectors (Gmail, Drive, custom connectors) live on your Claude account, not on this
+  computer; manage them in Claude Settings > Connectors.
+
+## How it works
+
+One executable, two modes:
+
+- No arguments: the manager page on `127.0.0.1`, protected by a per-session token and a Host-header
+  check.
+- `bridge <url>`: what Claude starts for each URL entry. It is a stdio MCP server that forwards every
+  message to the remote server over Streamable HTTP (falling back to SSE). When the server requires
+  OAuth it registers a client, opens the browser, receives the code on a `127.0.0.1` callback and
+  stores the tokens under the install folder (`auth/`, file mode 600).
+
+An entry written by this tool looks like:
+
+```json
+"weather": { "command": "<install folder>/claude-mcp-manager", "args": ["bridge", "https://weather.example/mcp"] }
+```
+
+Every change backs up the config file first (`claude_desktop_config.backup-<time>.json`) and edits
+only the text of that one entry, so Claude's own settings and the formatting of other entries stay
+exactly as they were. A config file that is not valid JSON is never written.
+
+## Updates
+
+The program checks this repository's latest GitHub Release every time the page opens, and at most
+once a day when Claude starts a bridge. A newer version is downloaded in the background and installed
+in place only when:
+
+1. `SHA256SUMS` carries a valid Ed25519 signature from the release key (the public key is compiled in,
+   the private key never touches GitHub),
+2. the version written inside that signed list matches the release, and
+3. the downloaded file matches its SHA-256 in that list.
+
+Otherwise nothing changes. The install path never changes, so existing entries keep working.
+
+## Development
+
+```bash
+npm install
+npm test            # unit and integration tests (fake MCP servers, fake OAuth, fake GitHub)
+npm start           # run the manager page from source
+npm run build       # dist/: macOS .app zip, Windows .exe, SHA256SUMS
+```
+
+Test the bridge against a built binary:
+
+```bash
+CMM_BRIDGE_BIN="$PWD/dist/Claude MCP Manager.app/Contents/MacOS/claude-mcp-manager" node --test test/bridge.test.js
+```
+
+Environment variables for tests only: `CMM_TEST_CONFIG_DIR`, `CMM_TEST_INSTALL_DIR`,
+`CMM_TEST_BROWSER`, `CMM_TEST_APP_NAME`, `CMM_NO_BROWSER`, `CMM_NO_UPDATE`.
+
+Releasing (maintainer, on the machine that holds the signing key):
+
+```bash
+node scripts/release-keygen.mjs   # once; writes src/release-key.js
+node scripts/release.mjs          # test, privacy scan, build, sign, tag, upload
+```
+
+A pre-push hook (`.githooks/pre-push`, enabled with `git config core.hooksPath .githooks`) runs
+`scripts/privacy-scan.mjs`, which refuses a push containing the maintainer's personal or company
+details. Tests and examples use fake names and hosts only.
+
+## License
+
+MIT
+
+## 中文說明
+
+Claude MCP Manager 讓 Claude 桌面版加入遠端 MCP 網址，Team 方案關閉自訂連接器時也能使用。
+
+1. Mac 下載 `claude-mcp-manager-mac-arm64.zip`，解壓縮後打開 Claude MCP Manager；Windows 下載 `claude-mcp-manager-win-x64.exe` 後直接執行。
+2. 第一次打開時，Mac 會顯示無法驗證開發者，到「系統設定 > 隱私權與安全性」按「強制打開」；Windows 會顯示「Windows 已保護您的電腦」，按「其他資訊 > 仍要執行」。
+3. 瀏覽器打開管理頁後，按「新增 MCP」，填入名稱與 MCP 網址再按「安裝」，最後按「重新啟動 Claude」。
+4. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。
+
+之後有新版會在背景自動更新，不用重新下載。

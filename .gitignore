@@ -1,0 +1,10 @@
+# Internal design notes: mention internal paths and hosts, never commit
+docs/superpowers/
+
+node_modules/
+dist/
+build/
+src/generated/
+*.log
+.DS_Store
+.env

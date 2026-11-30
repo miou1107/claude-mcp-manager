@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const page = fs.readFileSync(path.join(ROOT, "src/ui/index.html"), "utf8");
+const prototype = fs.readFileSync(path.join(ROOT, "docs/prototype/index.html"), "utf8");
+
+// Chinese text the owner approved on 2026-11-30 for cases the prototype does not show.
+const APPROVED_ADDITIONS = [
+  "操作失敗，請再試一次",
+  "Claude 設定檔無法讀取，未做任何修改",
+  "Claude 未自動開啟，請手動開啟",
+  "授權完成", "可關閉此頁，回到 Claude", "授權未完成", "請關閉此頁，回到 Claude 再試一次",
+];
+const approved = (p) => prototype.includes(p) || APPROVED_ADDITIONS.some((a) => a.includes(p));
+
+// Every run of CJK text on the page must be prototype text or an approved addition.
+test("every Chinese string on the page is approved text", () => {
+  const runs = page.match(/[　-鿿＀-￯][^"'<>\n`]*/g) || [];
+  const pieces = runs.flatMap((r) => r.split(/\s*"\s*\+\s*n\s*\+\s*"\s*/)).map((r) => r.trim()).filter((r) => /[一-鿿]/.test(r));
+  assert.ok(pieces.length > 20, `found only ${pieces.length} strings`);
+  const missing = pieces.filter((p) => !approved(p));
+  assert.deepEqual(missing, []);
+});
+
+test("the page CSS is the prototype CSS", () => {
+  const css = (html) => html.match(/<style>([\s\S]*?)<\/style>/)[1].trim();
+  assert.equal(css(page), css(prototype));
+});
+
+test("every zh key also has an English string", () => {
+  const block = (lang) => page.match(new RegExp(`\\n  ${lang}: \\{([\\s\\S]*?)\\n  \\},`))[1];
+  const keys = (b) => [...b.matchAll(/^\s{4}(\w+):/gm)].map((m) => m[1]);
+  const en = new Set(keys(block("en")));
+  for (const k of keys(block("zh"))) assert.ok(en.has(k), k);
+});
+
+test("every Chinese string on the sign-in page is approved text", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src/pages.js"), "utf8");
+  const pieces = (src.match(/"([^"]*[\u4e00-\u9fff][^"]*)"/g) || []).map((q) => q.slice(1, -1));
+  assert.equal(pieces.length, 4);
+  assert.deepEqual(pieces.filter((p) => !APPROVED_ADDITIONS.includes(p)), []);
+});

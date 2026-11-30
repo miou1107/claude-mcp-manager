@@ -1,0 +1,132 @@
+// Small remote MCP servers for bridge tests: Streamable HTTP, SSE only, and Streamable HTTP behind OAuth.
+import http from "node:http";
+import crypto from "node:crypto";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
+import { z } from "zod";
+
+function mcp() {
+  const server = new McpServer({ name: "fake-remote", version: "1.0.0" });
+  server.registerTool("echo", { description: "Echo text", inputSchema: { text: z.string() } },
+    async ({ text }) => ({ content: [{ type: "text", text: `echo: ${text}` }] }));
+  return server;
+}
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    let data = "";
+    req.on("data", (c) => (data += c));
+    req.on("end", () => resolve(data));
+  });
+}
+
+function listen(server) {
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server.address().port)));
+}
+
+async function streamable(req, res) {
+  const body = await readBody(req);
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  const server = mcp();
+  res.on("close", () => { transport.close(); server.close(); });
+  await server.connect(transport);
+  await transport.handleRequest(req, res, body ? JSON.parse(body) : undefined);
+}
+
+export async function startStreamable() {
+  const srv = http.createServer((req, res) => {
+    if (req.url.startsWith("/mcp") && req.method === "POST") return streamable(req, res);
+    res.writeHead(405).end();
+  });
+  const port = await listen(srv);
+  return { url: `http://127.0.0.1:${port}/mcp`, close: () => srv.close() };
+}
+
+export async function startSseOnly() {
+  const sessions = new Map();
+  const srv = http.createServer(async (req, res) => {
+    const u = new URL(req.url, "http://x");
+    if (u.pathname === "/sse" && req.method === "GET") {
+      const transport = new SSEServerTransport("/messages", res);
+      sessions.set(transport.sessionId, transport);
+      await mcp().connect(transport);
+      return;
+    }
+    if (u.pathname === "/messages" && req.method === "POST") {
+      const t = sessions.get(u.searchParams.get("sessionId"));
+      if (!t) return res.writeHead(404).end();
+      return t.handlePostMessage(req, res);
+    }
+    res.writeHead(404).end();
+  });
+  const port = await listen(srv);
+  return { url: `http://127.0.0.1:${port}/sse`, close: () => { srv.closeAllConnections(); srv.close(); } };
+}
+
+// Minimal OAuth 2.1 authorization server + protected MCP endpoint.
+export async function startOAuth() {
+  const codes = new Map();
+  const tokens = new Set();
+  const stats = { authorize: 0, token: 0 };
+  let base = "";
+  const json = (res, status, obj) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(obj));
+  const srv = http.createServer(async (req, res) => {
+    const u = new URL(req.url, "http://x");
+    if (u.pathname.startsWith("/.well-known/oauth-protected-resource")) {
+      return json(res, 200, { resource: `${base}/mcp`, authorization_servers: [base] });
+    }
+    if (u.pathname.startsWith("/.well-known/oauth-authorization-server")) {
+      return json(res, 200, {
+        issuer: base,
+        authorization_endpoint: `${base}/authorize`,
+        token_endpoint: `${base}/token`,
+        registration_endpoint: `${base}/register`,
+        response_types_supported: ["code"],
+        code_challenge_methods_supported: ["S256"],
+        grant_types_supported: ["authorization_code", "refresh_token"],
+        token_endpoint_auth_methods_supported: ["none"],
+      });
+    }
+    if (u.pathname === "/register" && req.method === "POST") {
+      const meta = JSON.parse(await readBody(req));
+      return json(res, 201, { ...meta, client_id: crypto.randomUUID(), client_id_issued_at: Math.floor(Date.now() / 1000) });
+    }
+    if (u.pathname === "/authorize") {
+      stats.authorize++;
+      const code = crypto.randomUUID();
+      codes.set(code, u.searchParams.get("code_challenge"));
+      const back = new URL(u.searchParams.get("redirect_uri"));
+      back.searchParams.set("code", code);
+      if (u.searchParams.get("state")) back.searchParams.set("state", u.searchParams.get("state"));
+      return res.writeHead(302, { location: back.toString() }).end();
+    }
+    if (u.pathname === "/token" && req.method === "POST") {
+      stats.token++;
+      const form = new URLSearchParams(await readBody(req));
+      if (form.get("grant_type") === "authorization_code") {
+        const challenge = codes.get(form.get("code"));
+        const expected = crypto.createHash("sha256").update(form.get("code_verifier") || "").digest("base64url");
+        if (!challenge || challenge !== expected) return json(res, 400, { error: "invalid_grant" });
+        codes.delete(form.get("code"));
+      }
+      const access = crypto.randomUUID();
+      tokens.add(access);
+      return json(res, 200, { access_token: access, token_type: "Bearer", expires_in: 3600, refresh_token: crypto.randomUUID() });
+    }
+    if (u.pathname === "/mcp") {
+      const auth = req.headers.authorization || "";
+      if (!tokens.has(auth.replace(/^Bearer /, ""))) {
+        return res.writeHead(401, {
+          "WWW-Authenticate": `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"`,
+        }).end();
+      }
+      if (req.method === "POST") return streamable(req, res);
+      return res.writeHead(405).end();
+    }
+    res.writeHead(404).end();
+  });
+  const port = await listen(srv);
+  base = `http://127.0.0.1:${port}`;
+  return { url: `${base}/mcp`, stats, forgetTokens: () => tokens.clear(), close: () => srv.close() };
+}

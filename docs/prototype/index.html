@@ -1,0 +1,360 @@
+<title>MCP 管理原型</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one centered work column, header bar with profile picker and add button, two lists stacked */
+:root {
+  --bg: #f3f5f8;
+  --panel: #ffffff;
+  --fg: #1b2230;
+  --muted: #5d6779;
+  --line: #dde2ea;
+  --accent: #2f5bd3;
+  --accent-fg: #ffffff;
+  --accent-soft: #e6ecfb;
+  --chip-url: #e3f2ec;
+  --chip-url-fg: #1d6b4a;
+  --chip-local: #eef0f4;
+  --chip-local-fg: #4a5466;
+  --danger: #c53b3b;
+  --danger-soft: #fbe9e9;
+  --ok-soft: #e8f4ee;
+  --ok-fg: #1d6b4a;
+  --shadow: 0 10px 30px rgba(20, 30, 50, .18);
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161d; --panel: #1a2029; --fg: #e6eaf1; --muted: #9aa4b5; --line: #2b3340;
+    --accent: #6f93f2; --accent-fg: #0e1420; --accent-soft: #223152;
+    --chip-url: #173528; --chip-url-fg: #7fd1a8; --chip-local: #262d38; --chip-local-fg: #b4bdcc;
+    --danger: #f07a7a; --danger-soft: #3a1f22; --ok-soft: #173528; --ok-fg: #7fd1a8;
+    --shadow: 0 10px 30px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161d; --panel: #1a2029; --fg: #e6eaf1; --muted: #9aa4b5; --line: #2b3340;
+  --accent: #6f93f2; --accent-fg: #0e1420; --accent-soft: #223152;
+  --chip-url: #173528; --chip-url-fg: #7fd1a8; --chip-local: #262d38; --chip-local-fg: #b4bdcc;
+  --danger: #f07a7a; --danger-soft: #3a1f22; --ok-soft: #173528; --ok-fg: #7fd1a8;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px;
+}
+.wrap { max-width: 880px; margin: 0 auto; display: grid; gap: 20px; }
+header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: .01em; }
+.tagline { margin: 2px 0 0; color: var(--muted); font-family: var(--font-mono); font-size: 13px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+label.picker { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+select, input {
+  font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 7px 10px; min-width: 0;
+}
+input { width: 100%; }
+input.mono, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+button {
+  font: inherit; font-size: 14px; border-radius: 8px; padding: 7px 14px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
+button.primary:hover { filter: brightness(1.06); }
+button.danger { color: var(--danger); }
+button.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.small { padding: 4px 10px; font-size: 13px; }
+
+.banner {
+  display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between;
+  background: var(--ok-soft); color: var(--ok-fg); border-radius: 10px; padding: 10px 14px; font-weight: 500;
+}
+.banner .acts { display: flex; gap: 8px; }
+
+section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.panel-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.panel-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+.panel-note { color: var(--muted); font-size: 13px; margin-left: auto; }
+ul.rows { list-style: none; margin: 0; padding: 0; }
+.row {
+  display: grid; grid-template-columns: minmax(110px, 160px) 84px minmax(0, 1fr) auto;
+  gap: 12px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line);
+}
+.row:first-child { border-top: 0; }
+.row.ext { grid-template-columns: minmax(0, 1fr) auto; }
+.name { font-weight: 500; overflow-wrap: anywhere; }
+.src { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.chip { justify-self: start; font-size: 12.5px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.chip.url { background: var(--chip-url); color: var(--chip-url-fg); }
+.chip.local { background: var(--chip-local); color: var(--chip-local-fg); }
+.chip.dir { background: var(--accent-soft); color: var(--accent); }
+.acts { display: flex; gap: 6px; }
+.row.fresh { animation: flash 1.6s ease-out; }
+@keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
+.empty { padding: 22px 18px; color: var(--muted); }
+.foot { color: var(--muted); font-size: 13px; text-align: center; }
+
+.overlay {
+  position: fixed; inset: 0; background: rgba(10, 14, 22, .45); display: grid; place-items: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  z-index: 20;
+}
+.dialog {
+  width: min(460px, 100%); background: var(--panel); border-radius: 14px; box-shadow: var(--shadow);
+  padding: 20px; display: grid; gap: 14px;
+}
+.dialog h3 { margin: 0; font-size: 18px; }
+.field { display: grid; gap: 6px; }
+.field > span { font-size: 14px; font-weight: 500; }
+.hint { color: var(--muted); font-size: 12.5px; }
+.err { color: var(--danger); font-size: 13px; }
+.dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.confirm-text { margin: 0; font-size: 16px; }
+
+@media (max-width: 620px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name chip" "src src" "acts acts"; gap: 6px 12px; }
+  .row .name { grid-area: name; } .row .chip { grid-area: chip; justify-self: end; }
+  .row .src { grid-area: src; } .row .acts { grid-area: acts; }
+  .row.ext { grid-template-areas: none; }
+  .row.ext .chip { justify-self: end; }
+  .panel-note { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .row.fresh { animation: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>MCP 管理</h1>
+      <p class="tagline">for Claude Desktop</p>
+    </div>
+    <div class="tools">
+      <label class="picker" for="profile">設定檔
+        <select id="profile"></select>
+      </label>
+      <button class="primary" id="addBtn" type="button">新增 MCP</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden>
+    <span id="bannerText"></span>
+    <span class="acts">
+      <button class="small" type="button" id="restartBtn">重新啟動 Claude</button>
+    </span>
+  </div>
+
+  <section class="panel" aria-labelledby="mineTitle">
+    <div class="panel-head">
+      <h2 id="mineTitle">自行安裝的 MCP</h2>
+      <span class="count" id="mineCount"></span>
+    </div>
+    <ul class="rows" id="mineList"></ul>
+  </section>
+
+  <section class="panel" aria-labelledby="extTitle">
+    <div class="panel-head">
+      <h2 id="extTitle">Claude 內建擴充功能(無法移除)</h2>
+      <span class="count" id="extCount"></span>
+    </div>
+    <ul class="rows" id="extList"></ul>
+  </section>
+
+  <p class="foot">帳號上的連接器，請至 Claude 設定 &gt; 連接器查看</p>
+</div>
+
+<div class="overlay" id="formOverlay" hidden>
+  <form class="dialog" id="form" novalidate>
+    <h3 id="formTitle">新增 MCP</h3>
+    <label class="field" for="fName">
+      <span>名稱</span>
+      <input id="fName" autocomplete="off" placeholder="example">
+      <span class="err" id="fNameErr" hidden>已有相同名稱，請改用其他名稱</span>
+    </label>
+    <label class="field" for="fSource">
+      <span>MCP 網址</span>
+      <input id="fSource" class="mono" autocomplete="off" placeholder="https://example.com/mcp">
+      <span class="err" id="fSourceErr" hidden>請輸入 https:// 開頭的網址</span>
+    </label>
+    <div class="buttons">
+      <button type="button" id="formCancel">取消</button>
+      <button type="submit" class="primary" id="formSubmit">安裝</button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="confirmOverlay" hidden>
+  <div class="dialog" role="alertdialog" aria-labelledby="confirmText">
+    <p class="confirm-text" id="confirmText"></p>
+    <div class="buttons">
+      <button type="button" id="confirmCancel">取消</button>
+      <button type="button" class="danger-fill" id="confirmOk"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+const data = {
+  "Claude": {
+    mine: [
+      { name: "notes", type: "local", source: "python ~/tools/notes/server.py" },
+      { name: "memory", type: "local", source: "node ~/tools/memory/index.js" },
+      { name: "example-app", type: "local", source: "~/Library/Application Support/ExampleApp/example serve" }
+    ],
+    ext: ["Control Chrome", "Filesystem", "PowerPoint", "Word", "Figma", "PDF Server", "Apify", "osascript"]
+  },
+  "Claude_Profile2": {
+    mine: [{ name: "example-app", type: "local", source: "~/Library/Application Support/ExampleApp/example serve" }],
+    ext: []
+  },
+  "Claude-3p": {
+    mine: [{ name: "example-app", type: "local", source: "~/Library/Application Support/ExampleApp/example serve" }],
+    ext: []
+  }
+};
+const $ = (id) => document.getElementById(id);
+let profile = "Claude";
+let editing = null;   // index being edited, or null when adding
+let freshName = null;
+let confirmAction = null;
+
+Object.keys(data).forEach((p) => {
+  const o = document.createElement("option");
+  o.value = p; o.textContent = p;
+  $("profile").appendChild(o);
+});
+$("profile").addEventListener("change", (e) => { profile = e.target.value; $("banner").hidden = true; render(); });
+
+function render() {
+  const d = data[profile];
+  $("mineCount").textContent = d.mine.length;
+  $("extCount").textContent = d.ext.length;
+  const ml = $("mineList"); ml.innerHTML = "";
+  if (!d.mine.length) ml.innerHTML = '<li class="empty">尚未安裝任何 MCP</li>';
+  d.mine.forEach((s, i) => {
+    const isUrl = s.type === "url";
+    const li = document.createElement("li");
+    li.className = "row" + (s.name === freshName ? " fresh" : "");
+    li.innerHTML =
+      '<span class="name"></span>' +
+      '<span class="chip ' + s.type + '">' + (isUrl ? "網址" : "本機程式") + "</span>" +
+      '<span class="src mono"></span>' +
+      '<span class="acts">' +
+      (isUrl ? '<button class="small" type="button" data-edit="' + i + '">修改</button>' : "") +
+      '<button class="small danger" type="button" data-del="' + i + '">刪除</button></span>';
+    li.querySelector(".name").textContent = s.name;
+    if (isUrl) {
+      li.querySelector(".src").textContent = s.source;
+      li.querySelector(".src").title = s.source;
+    }
+    ml.appendChild(li);
+  });
+  const el = $("extList"); el.innerHTML = "";
+  if (!d.ext.length) el.innerHTML = '<li class="empty">此設定檔沒有擴充功能</li>';
+  d.ext.forEach((n) => {
+    const li = document.createElement("li");
+    li.className = "row ext";
+    li.innerHTML = '<span class="name"></span><span class="chip dir">擴充目錄</span>';
+    li.querySelector(".name").textContent = n;
+    el.appendChild(li);
+  });
+  freshName = null;
+}
+
+function nameFromUrl(u) {
+  try { const h = new URL(u).hostname.replace(/^www\./, ""); return h.split(".")[0] || ""; } catch { return ""; }
+}
+
+function openForm(i) {
+  editing = (i === undefined) ? null : i;
+  const s = editing === null ? null : data[profile].mine[editing];
+  $("formTitle").textContent = s ? "修改 " + s.name : "新增 MCP";
+  $("fName").value = s ? s.name : "";
+  $("fSource").value = s ? s.source : "";
+  $("formSubmit").textContent = s ? "儲存" : "安裝";
+  $("fSourceErr").hidden = true; $("fNameErr").hidden = true;
+  $("formOverlay").hidden = false;
+  $("fName").focus();
+}
+function closeForm() { $("formOverlay").hidden = true; }
+
+function uniqueName(base, list) {
+  let n = base || "mcp", k = 2;
+  while (list.some((s) => s.name === n)) n = base + "-" + k++;
+  return n;
+}
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const list = data[profile].mine;
+  const cur = editing === null ? null : list[editing];
+  const src = $("fSource").value.trim();
+  const urlOk = /^https:\/\/[^\s/]+\.[^\s]+/.test(src);
+  $("fSourceErr").hidden = urlOk;
+  const name = $("fName").value.trim() || (cur ? cur.name : uniqueName(nameFromUrl(src), list));
+  const dup = list.some((s, i) => s.name === name && i !== editing);
+  $("fNameErr").hidden = !dup;
+  if (!urlOk || dup) return;
+  if (cur) {
+    cur.name = name; cur.source = src;
+    showBanner("已儲存 " + name + "，重新啟動 Claude 後生效");
+  } else {
+    list.push({ name, type: "url", source: src });
+    showBanner("已安裝 " + name + "，重新啟動 Claude 後生效");
+  }
+  freshName = name;
+  closeForm(); render();
+});
+$("formCancel").addEventListener("click", closeForm);
+
+function askConfirm(text, okLabel, fn) {
+  $("confirmText").textContent = text;
+  $("confirmOk").textContent = okLabel;
+  confirmAction = fn;
+  $("confirmOverlay").hidden = false;
+  $("confirmCancel").focus();
+}
+$("confirmCancel").addEventListener("click", () => { $("confirmOverlay").hidden = true; });
+$("confirmOk").addEventListener("click", () => { $("confirmOverlay").hidden = true; if (confirmAction) confirmAction(); });
+
+$("mineList").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.edit !== undefined) openForm(Number(b.dataset.edit));
+  if (b.dataset.del !== undefined) {
+    const i = Number(b.dataset.del);
+    const n = data[profile].mine[i].name;
+    askConfirm("確定刪除 " + n + "？", "刪除", () => {
+      data[profile].mine.splice(i, 1);
+      showBanner("已刪除 " + n + "，重新啟動 Claude 後生效");
+      render();
+    });
+  }
+});
+
+function showBanner(t) {
+  $("bannerText").textContent = t;
+  $("restartBtn").hidden = false;
+  $("banner").hidden = false;
+}
+$("restartBtn").addEventListener("click", () => {
+  askConfirm("即將重新啟動 Claude，進行中的對話將中斷", "重新啟動", () => {
+    $("bannerText").textContent = "已重新啟動 Claude";
+    $("restartBtn").hidden = true;
+  });
+});
+$("addBtn").addEventListener("click", () => openForm());
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeForm(); $("confirmOverlay").hidden = true; }
+});
+render();
+</script>

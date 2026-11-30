@@ -1,0 +1,135 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { startStreamable, startSseOnly, startOAuth } from "./fixtures/fake-servers.js";
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const MAIN = path.join(ROOT, "src", "main.js");
+const BROWSER = path.join(ROOT, "test", "fixtures", "fake-browser.mjs");
+// CMM_BRIDGE_BIN=<compiled program> runs the same tests against a built binary.
+const BIN = process.env.CMM_BRIDGE_BIN;
+const cmd = (url) => (BIN ? { command: BIN, args: ["bridge", url] } : { command: process.execPath, args: [MAIN, "bridge", url] });
+
+// Starts the bridge the way Claude does (stdio) and talks MCP to it.
+async function viaBridge(url, installDir, extraEnv = {}) {
+  const transport = new StdioClientTransport({
+    ...cmd(url),
+    env: {
+      ...process.env,
+      CMM_TEST_INSTALL_DIR: installDir,
+      CMM_TEST_BROWSER: `${process.execPath} ${BROWSER}`,
+      CMM_NO_UPDATE: "1",
+      ...extraEnv,
+    },
+    stderr: "pipe",
+  });
+  let stderr = "";
+  transport.stderr?.on("data", (d) => (stderr += d));
+  const client = new Client({ name: "test-claude", version: "1.0.0" });
+  await client.connect(transport);
+  return { client, stderr: () => stderr };
+}
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "cmm-bridge-"));
+
+test("forwards tools from a Streamable HTTP server", async () => {
+  const remote = await startStreamable();
+  const { client } = await viaBridge(remote.url, tmp());
+  try {
+    const tools = await client.listTools();
+    assert.deepEqual(tools.tools.map((t) => t.name), ["echo"]);
+    const r = await client.callTool({ name: "echo", arguments: { text: "hi" } });
+    assert.equal(r.content[0].text, "echo: hi");
+  } finally {
+    await client.close();
+    remote.close();
+  }
+});
+
+test("falls back to SSE when Streamable HTTP is refused", async () => {
+  const remote = await startSseOnly();
+  const { client } = await viaBridge(remote.url, tmp());
+  try {
+    const r = await client.callTool({ name: "echo", arguments: { text: "old" } });
+    assert.equal(r.content[0].text, "echo: old");
+  } finally {
+    await client.close();
+    remote.close();
+  }
+});
+
+test("signs in with OAuth once, then reuses the stored tokens", async () => {
+  const remote = await startOAuth();
+  const dir = tmp();
+  const log = path.join(dir, "browser.log");
+  try {
+    const first = await viaBridge(remote.url, dir, { CMM_FAKE_BROWSER_LOG: log });
+    const r = await first.client.callTool({ name: "echo", arguments: { text: "secret" } });
+    assert.equal(r.content[0].text, "echo: secret");
+    await first.client.close();
+    assert.equal(fs.readFileSync(log, "utf8").split("\n").filter(Boolean).length, 1);
+
+    const authDir = path.join(dir, "auth");
+    const files = fs.readdirSync(authDir);
+    assert.ok(files.length >= 1);
+    if (process.platform !== "win32") {
+      for (const f of files) assert.equal(fs.statSync(path.join(authDir, f)).mode & 0o777, 0o600, f);
+    }
+
+    const second = await viaBridge(remote.url, dir, { CMM_FAKE_BROWSER_LOG: log });
+    const r2 = await second.client.callTool({ name: "echo", arguments: { text: "again" } });
+    assert.equal(r2.content[0].text, "echo: again");
+    await second.client.close();
+    assert.equal(fs.readFileSync(log, "utf8").split("\n").filter(Boolean).length, 1, "browser opened again");
+    assert.equal(remote.stats.authorize, 1);
+  } finally {
+    remote.close();
+  }
+});
+
+test("an unreachable server ends the bridge with an error on stderr only", async () => {
+  const transport = new StdioClientTransport({
+    ...cmd("http://127.0.0.1:9/mcp"),
+    env: { ...process.env, CMM_TEST_INSTALL_DIR: tmp(), CMM_NO_UPDATE: "1" },
+    stderr: "pipe",
+  });
+  let stderr = "";
+  transport.stderr?.on("data", (d) => (stderr += d));
+  const client = new Client({ name: "test-claude", version: "1.0.0" });
+  await assert.rejects(client.connect(transport));
+  await client.close().catch(() => {});
+  assert.match(stderr, /bridge/i);
+});
+
+test("a sign-in still finishes and is saved after Claude stops waiting", async () => {
+  const remote = await startOAuth();
+  const dir = tmp();
+  try {
+    const transport = new StdioClientTransport({
+      ...cmd(remote.url),
+      env: { ...process.env, CMM_TEST_INSTALL_DIR: dir, CMM_TEST_BROWSER: `${process.execPath} ${BROWSER}`, CMM_NO_UPDATE: "1", CMM_FAKE_BROWSER_DELAY: "1500" },
+      stderr: "pipe",
+    });
+    const client = new Client({ name: "test-claude", version: "1.0.0" });
+    // Claude gives up on initialize before the person finishes signing in.
+    await assert.rejects(client.connect(transport, { timeout: 400 }));
+    await client.close().catch(() => {});
+    const authFile = () => fs.readdirSync(path.join(dir, "auth")).map((f) => JSON.parse(fs.readFileSync(path.join(dir, "auth", f), "utf8")));
+    for (let i = 0; i < 40 && !(fs.existsSync(path.join(dir, "auth")) && authFile().some((d) => d.tokens)); i++) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(authFile().some((d) => d.tokens && d.tokens.access_token), "tokens saved");
+    const again = await viaBridge(remote.url, dir);
+    const r = await again.client.callTool({ name: "echo", arguments: { text: "later" } });
+    assert.equal(r.content[0].text, "echo: later");
+    await again.client.close();
+    assert.equal(remote.stats.authorize, 1);
+  } finally {
+    remote.close();
+  }
+});
