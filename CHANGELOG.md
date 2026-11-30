@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Docs**: `RELEASING.md` — maintainer handoff for signing and publishing a release on the key machine.
+
 ## [0.1.2] - 2026-12-01
 
 - **Rust rewrite**: the program is rewritten in Rust so each platform ships a single native binary of about 1 MB (macOS 0.93 MB, Windows 0.98 MB, Linux 1.09 MB), down from the ~40–115 MB Bun build, with the same features and install locations. Windows builds with the GNU toolchain (no Visual Studio); every platform's binary is built by that platform's own toolchain on GitHub Actions. Self-contained LevelDB, Snappy, JSONC-preserving config edits, Streamable-HTTP/SSE bridge and OAuth are reimplemented without heavy dependencies.
