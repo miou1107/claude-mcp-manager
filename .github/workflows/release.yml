@@ -1,0 +1,82 @@
+# Builds the release binaries on each platform and opens a DRAFT GitHub Release with them plus an
+# (unsigned) SHA256SUMS. The maintainer then signs SHA256SUMS locally with the release private key
+# (which never touches GitHub), uploads SHA256SUMS.sig, and publishes the draft. The self-updater
+# ignores drafts, so users never auto-update to an unsigned release.
+#
+# Trigger: push a tag like v0.1.2, or run it manually (Actions tab -> Release -> Run workflow).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo build --release
+      - name: Name the asset
+        shell: bash
+        run: cp target/release/claude-mcp-manager.exe claude-mcp-manager-win-x64.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win
+          path: claude-mcp-manager-win-x64.exe
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo build --release
+      - name: Package the .app bundle
+        run: |
+          set -e
+          VER=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          APP="Claude MCP Manager"
+          mkdir -p "$APP.app/Contents/MacOS" "$APP.app/Contents/Resources"
+          cp target/release/claude-mcp-manager "$APP.app/Contents/MacOS/claude-mcp-manager"
+          cp assets/AppIcon.icns "$APP.app/Contents/Resources/AppIcon.icns"
+          sed "s/__VERSION__/$VER/g" assets/Info.plist.template > "$APP.app/Contents/Info.plist"
+          # Ad-hoc signature so Gatekeeper does not report the app as damaged (still shows the
+          # "unidentified developer" prompt once, which is expected).
+          codesign --force --deep --sign - "$APP.app"
+          ditto -c -k --keepParent "$APP.app" claude-mcp-manager-mac-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: claude-mcp-manager-mac-arm64.zip
+
+  release:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Build SHA256SUMS and open a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VER=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          cd dist
+          {
+            echo "version $VER"
+            sha256sum claude-mcp-manager-mac-arm64.zip
+            sha256sum claude-mcp-manager-win-x64.exe
+          } > SHA256SUMS
+          cat SHA256SUMS
+          # Draft so the unsigned release is never served to the auto-updater.
+          gh release create "v$VER" --draft --title "v$VER" \
+            --notes "Rust build. Sign SHA256SUMS locally and upload SHA256SUMS.sig, then publish." \
+            --repo "$GITHUB_REPOSITORY" \
+            claude-mcp-manager-mac-arm64.zip claude-mcp-manager-win-x64.exe SHA256SUMS
