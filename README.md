@@ -112,6 +112,8 @@ Release is newer, an **Update** button appears next to it; pressing it installs 
 page then offers to restart Claude. Opening the page never installs anything by itself.
 
 Bridges started by Claude also check at most once a day and install a newer version in the background.
+The copy you downloaded is not replaced; when you open it later and the installed copy is newer, it
+opens the installed copy's page instead, so you always see the latest version.
 Either way, a release is installed in place only when:
 
 1. `SHA256SUMS` carries a valid Ed25519 signature from the release key (the public key is compiled in,
