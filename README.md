@@ -81,11 +81,12 @@ name keeps its name:
 "file": { "name": "quote.xlsx", "mime_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "size": 18342, "content_base64": "..." }
 ```
 
-- The value may be a full path, `~/...`, a path under the home folder, or a bare file name, which is
-  looked up in Downloads, Desktop and Documents, in that order.
-- Because the server decides which parameters are marked, the bridge only reads files that, after
-  following links, are inside Downloads, Desktop or Documents (on Windows also OneDrive's Desktop and
-  Documents), and not in a hidden folder there. Network paths (`\\server\share`) are never looked up.
+- The value may be a full path in any folder (a Google Drive or Dropbox folder, a project folder),
+  `~/...`, a path under the home folder, or a bare file name, which is looked up in Downloads, Desktop
+  and Documents, in that order.
+- Because the server decides which parameters are marked, the bridge never reads a file in a folder
+  whose name starts with a dot, such as `~/.ssh`, judged after following links, and never looks up a network path typed as
+  `\\server\share`.
 - Only document and image files are read (Office, OpenDocument, PDF, CSV, text, Markdown, PNG, JPEG,
   GIF, WebP, HEIC).
 - `x-max-bytes` is optional; the default limit is 20 MB and no tool can raise it above 50 MB.

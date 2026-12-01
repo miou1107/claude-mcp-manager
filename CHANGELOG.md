@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- **Files on this computer for remote tools**: a remote server cannot read the user's files, so a tool can now mark a parameter with `"x-local-file": true`. When Claude calls that tool with a file name or path, the bridge reads the file and sends its name, type and contents instead; the path never reaches the server. A bare name such as `quote.xlsx` is found in Downloads, Desktop or Documents. Only document and image files inside those folders (and OneDrive's Desktop and Documents on Windows) are read, up to 20 MB (a tool may ask for up to 50 MB); nothing in a hidden folder, nothing a link points to outside them, and never a network path.
+- **Files on this computer for remote tools**: a remote server cannot read the user's files, so a tool can now mark a parameter with `"x-local-file": true`. When Claude calls that tool with a file name or path, the bridge reads the file and sends its name, type and contents instead; the path never reaches the server. A bare name such as `quote.xlsx` is found in Downloads, Desktop or Documents; a file anywhere else, such as a Google Drive folder, is read from its full path. Only document and image files are read, up to 20 MB (a tool may ask for up to 50 MB); nothing in a folder whose name starts with a dot, such as `~/.ssh`, even through a link, and never a network path typed as `\\server\share`.
 
 ## [0.1.3] - 2026-12-01
 

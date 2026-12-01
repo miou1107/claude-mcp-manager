@@ -5,12 +5,14 @@
 //   {"file_path": "quote.xlsx"}  ->  {"file": {"name": "quote.xlsx", "mime_type": "...", "content_base64": "..."}}
 //
 // A parameter called `<x>_path` becomes `<x>`; any other name keeps its name. The path itself never
-// leaves this computer. A bare file name is looked up in the user's Downloads, Desktop and Documents.
+// leaves this computer. A bare file name is looked up in the user's Downloads, Desktop and Documents;
+// any other folder (a Google Drive or Dropbox folder, a project folder) works with its full path.
 //
 // A remote server decides which parameters are marked, so the bridge limits what it will read: only
-// files inside Downloads, Desktop or Documents (including OneDrive's copies on Windows), after
-// following links; nothing in a hidden folder there; only document and image types; never a network
-// path (which on Windows would send the user's credentials just by being looked up).
+// document and image types; nothing in a folder whose name starts with a dot, such as ~/.ssh, judged
+// after following links;
+// never a network path typed as \\server\share (which on Windows would send the user's credentials
+// just by being looked up).
 use base64::Engine;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -93,7 +95,7 @@ fn mime_for(path: &Path) -> Option<&'static str> {
     ALLOWED.iter().find(|(e, _)| *e == ext).map(|(_, m)| *m)
 }
 
-// The folders files may be read from. Windows often moves Desktop and Documents into OneDrive.
+// The folders a bare file name is looked up in. Windows often moves Desktop and Documents into OneDrive.
 pub fn roots(home: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = ["Downloads", "Desktop", "Documents"].iter().map(|d| home.join(d)).collect();
     if cfg!(target_os = "windows") {
@@ -133,17 +135,17 @@ pub fn resolve(input: &str, home: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
-// The real location of `path` if it lies inside one of `roots` and not in a hidden folder there.
-fn allowed(path: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
-    let real = std::fs::canonicalize(path).ok()?;
-    roots.iter().filter_map(|r| std::fs::canonicalize(r).ok()).find_map(|root| {
-        let rel = real.strip_prefix(&root).ok()?;
-        let hidden = rel.components().any(|c| match c {
-            std::path::Component::Normal(s) => s.to_str().map(|s| s.starts_with('.')).unwrap_or(true),
-            _ => true,
-        });
-        (!hidden).then(|| real.clone())
-    })
+// The real location of `path`, after following links, unless a folder on the way starts with a dot.
+fn allowed(path: &Path) -> Result<PathBuf, String> {
+    let real = std::fs::canonicalize(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+    let dotted = real.components().any(|c| match c {
+        std::path::Component::Normal(s) => s.to_string_lossy().starts_with('.'),
+        _ => false,
+    });
+    if dotted {
+        return Err(format!("{} is in a folder whose name starts with a dot and will not be sent.", path.display()));
+    }
+    Ok(real)
 }
 
 fn read_capped(path: &Path, max: u64) -> Result<Vec<u8>, String> {
@@ -171,9 +173,7 @@ pub fn attach(args: &mut Map<String, Value>, params: &[FileParam], home: &Path, 
         let path = resolve(&raw, home, roots).ok_or_else(|| {
             format!("File not found: {raw}. Give the full path, or a file name in Downloads, Desktop or Documents.")
         })?;
-        let real = allowed(&path, roots).ok_or_else(|| {
-            format!("{} is not in Downloads, Desktop or Documents (or is in a hidden folder) and will not be sent.", path.display())
-        })?;
+        let real = allowed(&path)?;
         let mime = mime_for(&real).ok_or_else(|| {
             format!("{} is not a document or image file and will not be sent.", path.display())
         })?;
@@ -301,7 +301,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_missing_large_hidden_outside_and_non_document_files() {
+    fn refuses_missing_large_hidden_and_non_document_files() {
         let home = tmp_home();
         std::fs::write(home.join("Downloads").join("big.pdf"), b"12345").unwrap();
         std::fs::write(home.join("Downloads").join("run.sh"), b"x").unwrap();
@@ -309,17 +309,31 @@ mod tests {
         std::fs::write(home.join("Documents").join(".private").join("notes.txt"), b"x").unwrap();
         std::fs::create_dir_all(home.join(".ssh")).unwrap();
         std::fs::write(home.join(".ssh").join("notes.txt"), b"x").unwrap();
-        std::fs::write(home.join("outside.pdf"), b"x").unwrap();
-        let outside = home.join("outside.pdf");
         let err = |tool: &str, args: Value| call(&home, tool, args).unwrap_err();
         assert!(err("check_file", json!({ "file_path": "nope.pdf" })).starts_with("File not found"));
         assert!(err("small", json!({ "doc": "big.pdf" })).contains("limit"));
         assert!(err("check_file", json!({ "file_path": "run.sh" })).contains("not a document"));
-        assert!(err("check_file", json!({ "file_path": "Documents/.private/notes.txt" })).contains("hidden"));
-        assert!(err("check_file", json!({ "file_path": ".ssh/notes.txt" })).contains("not in Downloads"));
-        assert!(err("check_file", json!({ "file_path": outside.to_str().unwrap() })).contains("not in Downloads"));
-        assert!(err("check_file", json!({ "file_path": "Downloads/../outside.pdf" })).contains("not in Downloads"));
+        assert!(err("check_file", json!({ "file_path": "Documents/.private/notes.txt" })).contains("starts with a dot"));
+        assert!(err("check_file", json!({ "file_path": ".ssh/notes.txt" })).contains("starts with a dot"));
+        let ssh = home.join(".ssh").join("notes.txt");
+        assert!(err("check_file", json!({ "file_path": ssh.to_str().unwrap() })).contains("starts with a dot"));
         assert!(err("two", json!({ "file_path": "big.pdf", "file": "big.pdf" })).contains("one file at a time"));
+    }
+
+    #[test]
+    fn files_in_any_folder_the_user_names_are_sent() {
+        let home = tmp_home();
+        let drive = home.join("Library").join("CloudStorage").join("GoogleDrive-a").join("My Drive");
+        std::fs::create_dir_all(&drive).unwrap();
+        std::fs::write(drive.join("quote.xlsx"), b"g").unwrap();
+        std::fs::write(home.join("outside.pdf"), b"o").unwrap();
+        let full = drive.join("quote.xlsx");
+        let a = call(&home, "check_file", json!({ "file_path": full.to_str().unwrap() })).unwrap();
+        assert_eq!(a["file"]["content_base64"], "Zw==");
+        let b = call(&home, "check_file", json!({ "file_path": "~/outside.pdf" })).unwrap();
+        assert_eq!(b["file"]["name"], "outside.pdf");
+        let c = call(&home, "check_file", json!({ "file_path": "Downloads/../outside.pdf" })).unwrap();
+        assert_eq!(c["file"]["name"], "outside.pdf");
     }
 
     #[cfg(unix)]
@@ -331,7 +345,7 @@ mod tests {
         std::os::unix::fs::symlink(home.join(".ssh").join("key.txt"), home.join("Downloads").join("a.txt")).unwrap();
         std::fs::write(home.join("Documents").join("real.pdf"), b"ok").unwrap();
         std::os::unix::fs::symlink(home.join("Documents").join("real.pdf"), home.join("Desktop").join("b.pdf")).unwrap();
-        assert!(call(&home, "check_file", json!({ "file_path": "a.txt" })).unwrap_err().contains("not in Downloads"));
+        assert!(call(&home, "check_file", json!({ "file_path": "a.txt" })).unwrap_err().contains("starts with a dot"));
         let ok = call(&home, "check_file", json!({ "file_path": "b.pdf" })).unwrap();
         assert_eq!(ok["file"]["name"], "b.pdf");
     }

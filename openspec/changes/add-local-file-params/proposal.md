@@ -15,11 +15,11 @@ installs.
   such a tool, the bridge resolves the path, reads the file and sends
   `{name, mime_type, size, content_base64}` in its place. A parameter named `<x>_path` is sent as
   `<x>`; the path is never sent.
-- A bare file name is looked up in Downloads, Desktop and Documents.
+- A bare file name is looked up in Downloads, Desktop and Documents; a full path may point to any
+  folder, since users keep files in Google Drive, Dropbox or their own folders.
 - The server picks which parameters are marked, so reads are limited: only files that, after following
-  links, sit inside Downloads, Desktop or Documents (plus OneDrive's Desktop and Documents on Windows),
-  not in a hidden folder there, of a document or image type, at most 20 MB (`x-max-bytes` may raise it
-  to 50 MB). Network paths are never looked up, since on Windows that alone sends the user's
+  links, are not in a folder whose name starts with a dot (such as `~/.ssh`), of a document or image type, at most 20 MB
+  (`x-max-bytes` may raise it to 50 MB). Network paths are never looked up, since on Windows that alone sends the user's
   credentials. Refusals are answered to Claude as a tool error and nothing is sent.
 - Marked parameters are learned only from answers to the bridge's own `tools/list` requests; a later
   page (requested with a cursor) adds to what the first page taught.

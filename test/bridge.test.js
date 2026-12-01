@@ -155,10 +155,16 @@ test("reads a marked file parameter on this computer and sends its contents", { 
     const missing = await client.callTool({ name: "check_file", arguments: { file_path: "nope.xlsx" } });
     assert.equal(missing.isError, true);
     assert.match(missing.content[0].text, /File not found/);
-    fs.writeFileSync(path.join(home, "outside.pdf"), "x");
-    const outside = await client.callTool({ name: "check_file", arguments: { file_path: path.join(home, "outside.pdf") } });
-    assert.equal(outside.isError, true);
-    assert.equal(remote.calls.length, 1, "a refused file must not be sent");
+    const drive = path.join(home, "Google Drive");
+    fs.mkdirSync(drive);
+    fs.writeFileSync(path.join(drive, "plan.pdf"), "elsewhere");
+    const other = await client.callTool({ name: "check_file", arguments: { file_path: path.join(drive, "plan.pdf") } });
+    assert.equal(other.content[0].text, "got plan.pdf elsewhere");
+    fs.mkdirSync(path.join(home, ".ssh"));
+    fs.writeFileSync(path.join(home, ".ssh", "notes.txt"), "secret");
+    const hidden = await client.callTool({ name: "check_file", arguments: { file_path: path.join(home, ".ssh", "notes.txt") } });
+    assert.equal(hidden.isError, true);
+    assert.equal(remote.calls.length, 2, "a refused file must not be sent");
   } finally {
     await client.close();
     remote.close();
