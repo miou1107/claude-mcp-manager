@@ -48,7 +48,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/main.rs` | Entry point: manager page (no arguments) or `bridge <url>` |
 | `rust/manager.rs` | Manager mode: self-install, local server, browser, idle exit, latest-release lookup |
 | `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, embeds the page |
-| `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage |
+| `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage, then IndexedDB |
 | `rust/leveldb.rs` | Read-only LevelDB reader (log and snappy-compressed table files) |
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; backups |
 | `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows |
