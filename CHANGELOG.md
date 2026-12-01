@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-01
+
+- **An old download opens the latest page**: a user who keeps the downloaded app in Applications (or an old `.exe` on the Desktop) and opens it later used to see the page of the version they downloaded, without the version number or the Update button, even after Claude's copy had updated itself. Opening an older copy now starts the installed, newer copy instead, so the page always shows the latest version. If the installed copy does not open a page within a few seconds, the older copy opens its own page as before. Copies downloaded before this release still open their own old page once more; downloading the app again fixes that.
+
 ## [0.1.4] - 2026-12-01
 
 - **Files on this computer for remote tools**: a remote server cannot read the user's files, so a tool can now mark a parameter with `"x-local-file": true`. When Claude calls that tool with a file name or path, the bridge reads the file and sends its name, type and contents instead; the path never reaches the server. A bare name such as `quote.xlsx` is found in Downloads, Desktop or Documents; a file anywhere else, such as a Google Drive folder, is read from its full path. Only document and image files are read, up to 20 MB (a tool may ask for up to 50 MB); nothing in a folder whose name starts with a dot, such as `~/.ssh`, even through a link, and never a network path typed as `\\server\share`.

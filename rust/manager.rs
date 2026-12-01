@@ -46,6 +46,46 @@ fn existing() -> Option<(u16, String)> {
     }
 }
 
+// Set on the installed copy started by an older one, so it never hands over again.
+const HANDED_OFF: &str = "CMM_HANDED_OFF";
+const HANDOFF_WAIT_MS: u64 = 10_000;
+
+// Starts the installed copy in manager mode and waits for its page. True once that page answers;
+// false if it cannot start, exits early or never opens a page, in which case this copy serves its
+// own page as before.
+fn open_installed(version: &str) -> bool {
+    let exe = installed_executable();
+    let mut child = match std::process::Command::new(&exe)
+        .env(HANDED_OFF, "1")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::inherit())
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            util::log("manager", &format!("could not open the installed v{version}: {e}"));
+            return false;
+        }
+    };
+    util::log("manager", &format!("opening the installed v{version}"));
+    let deadline = now_ms() + HANDOFF_WAIT_MS;
+    while now_ms() < deadline {
+        if existing().is_some() {
+            return true;
+        }
+        if let Ok(Some(status)) = child.try_wait() {
+            util::log("manager", &format!("the installed v{version} stopped ({status}); opening this copy"));
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    util::log("manager", &format!("the installed v{version} opened no page; opening this copy"));
+    let _ = child.kill();
+    let _ = child.wait();
+    false
+}
+
 pub fn run_manager() {
     if let Some((port, token)) = existing() {
         util::open_browser(&format!("http://127.0.0.1:{port}/?t={token}"));
@@ -55,6 +95,14 @@ pub fn run_manager() {
     match install::self_install(version::VERSION) {
         install::InstallResult::Error(e) => util::log("manager", &format!("install error: {e}")),
         install::InstallResult::Installed(p) => util::log("manager", &format!("installed into {}", p.display())),
+        // A copy kept in Applications or Downloads stays at the version it was downloaded as,
+        // while the installed copy updates itself. Open the installed (newer) copy instead, so
+        // the user always sees the latest page.
+        install::InstallResult::KeptNewer(have) if std::env::var(HANDED_OFF).is_err() => {
+            if open_installed(&have) {
+                std::process::exit(0);
+            }
+        }
         _ => {}
     }
 
