@@ -13,6 +13,18 @@ pub struct Check {
     pub name: String,
     pub ok: bool,
     pub status: String,
+    // What the page shows: "ok", "needs_signin" or "error".
+    pub state: &'static str,
+}
+
+pub(crate) fn state_of(ok: bool, status: &str) -> &'static str {
+    if !ok {
+        "error"
+    } else if status.starts_with("needs sign-in") {
+        "needs_signin"
+    } else {
+        "ok"
+    }
 }
 
 fn probe(url: &str, install_dir: &Path) -> (bool, String) {
@@ -58,6 +70,7 @@ pub fn self_check(profile_dir: &Path, exe: &Path, install_dir: &Path) -> Vec<Che
     checks.push(Check {
         name: "installed program".into(),
         ok: exe.exists(),
+        state: state_of(exe.exists(), ""),
         status: if exe.exists() {
             format!("in place at {}", exe.display())
         } else {
@@ -71,6 +84,7 @@ pub fn self_check(profile_dir: &Path, exe: &Path, install_dir: &Path) -> Vec<Che
             checks.push(Check {
                 name: "config this Claude reads".into(),
                 ok: true,
+                state: "ok",
                 status: format!("found, {} managed server(s)", url_entries.len()),
             });
             for e in url_entries {
@@ -79,6 +93,7 @@ pub fn self_check(profile_dir: &Path, exe: &Path, install_dir: &Path) -> Vec<Che
                     checks.push(Check {
                         name: e.name.clone(),
                         ok,
+                        state: state_of(ok, &status),
                         status,
                     });
                 }
@@ -87,9 +102,22 @@ pub fn self_check(profile_dir: &Path, exe: &Path, install_dir: &Path) -> Vec<Che
         Err(err) => checks.push(Check {
             name: "config this Claude reads".into(),
             ok: false,
+            state: "error",
             status: format!("cannot read config: {}", err.code),
         }),
     }
 
     checks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::state_of;
+
+    #[test]
+    fn page_state_follows_the_probe_result() {
+        assert_eq!(state_of(true, "connected"), "ok");
+        assert_eq!(state_of(true, "needs sign-in (will prompt in Claude)"), "needs_signin");
+        assert_eq!(state_of(false, "server returned HTTP 404"), "error");
+    }
 }

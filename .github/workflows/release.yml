@@ -21,6 +21,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal
       - run: cargo build --release
+        env:
+          # Address of the recommended-servers list; kept as a secret so it stays out of the repository.
+          CMM_CATALOG_URL: ${{ secrets.CMM_CATALOG_URL }}
       - name: Name the asset
         shell: bash
         run: cp target/release/claude-mcp-manager.exe claude-mcp-manager-win-x64.exe
@@ -35,6 +38,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal
       - run: cargo build --release
+        env:
+          # Address of the recommended-servers list; kept as a secret so it stays out of the repository.
+          CMM_CATALOG_URL: ${{ secrets.CMM_CATALOG_URL }}
       - name: Package the .app bundle
         run: |
           set -e

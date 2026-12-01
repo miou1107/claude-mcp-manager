@@ -37,8 +37,10 @@ Updates downloaded by the program itself do not show this warning again.
 ## Using it
 
 1. Open the app. Your browser shows the manager page.
-2. Click **Add MCP**, enter a name (optional) and the MCP URL (`https://...`), click **Install**.
-3. Click **Restart Claude** in the green bar. Claude asks before closing; conversations in progress
+2. **Browse MCP servers** lists ready-made servers: a **Recommended** list at the top and other public
+   services below. Click **Install** next to one. For a server that is not listed, click
+   **Custom install** and enter a name and its `https://` URL.
+3. Click **Restart Claude** in the banner. Claude asks before closing; conversations in progress
    are interrupted.
 4. If the server needs a sign-in, Claude's first use of it opens the browser to sign in once.
 
@@ -47,9 +49,15 @@ When you are done, close the tab; the program stops on its own a few minutes lat
 - **Profile**: one entry per Claude data folder found (account switchers keep several), shown by the
   email that folder is signed in with. The email is read from Claude's own files on this computer and
   is never sent anywhere.
-- **Your MCP servers**: URL entries can be edited; other entries (local programs) can only be deleted,
-  and their commands are never shown.
+- **Installed MCP servers**: each server shows whether it works, needs a sign-in, or has a problem
+  (the page runs a self-check when it opens; **Self-check** runs it again). URL entries can be edited;
+  other entries (local programs) can only be removed, and their commands are never shown.
 - **Built-in Claude extensions**: read-only list of installed desktop extensions.
+- **Recommended**: the list is a JSON file kept outside this repository, so its owner can add or remove
+  servers without a new release. Release builds read its address from the `CMM_CATALOG_URL` secret at
+  build time; a build without it, or a list that cannot be fetched, shows no recommendations. Each item
+  needs `name` and an `https://` `url`; `id`, `docs`, `icon`, `needsSignIn` and `desc.zh` / `desc.en`
+  are optional, and items without a URL are not shown.
 - Account connectors (Gmail, Drive, custom connectors) live on your Claude account, not on this
   computer; manage them in Claude Settings > Connectors.
 
@@ -162,7 +170,7 @@ Claude MCP Manager 讓 Claude 桌面版加入遠端 MCP 網址，沒有安裝 MC
 
 1. Mac 下載 `claude-mcp-manager-mac-arm64.zip`，解壓縮後打開 Claude MCP Manager；Windows 下載 `claude-mcp-manager-win-x64.exe` 後直接執行。
 2. 第一次打開時，Mac 會顯示無法驗證開發者，到「系統設定 > 隱私權與安全性」按「強制打開」；Windows 會顯示「Windows 已保護您的電腦」，按「其他資訊 > 仍要執行」。
-3. 瀏覽器打開管理頁後，按「新增 MCP」，填入名稱與 MCP 網址再按「安裝」，最後按「重新啟動 Claude」。
+3. 瀏覽器打開管理頁後，在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的，按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
 4. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。
 
 之後有新版會在背景自動更新，不用重新下載。

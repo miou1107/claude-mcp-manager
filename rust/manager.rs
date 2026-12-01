@@ -147,12 +147,29 @@ pub fn run_manager() {
         update.lock().unwrap().checked = true;
     }
 
+    // Recommended servers for the page; without a list address there are simply none.
+    let catalog = Arc::new(Mutex::new(server::CatalogState::default()));
+    {
+        let shared = catalog.clone();
+        std::thread::spawn(move || {
+            let r = crate::catalog::fetch();
+            if let Err(e) = &r {
+                util::log("manager", &format!("recommended list: {e}"));
+            }
+            let mut st = shared.lock().unwrap();
+            st.items = r.unwrap_or_default();
+            st.checked = true;
+        });
+    }
+
     let ctx = server::Ctx {
         token,
         exe: installed_executable(),
         port,
         last_beat: last_beat.clone(),
         update,
+        catalog,
+        checks: Arc::new(Mutex::new(std::collections::HashMap::new())),
     };
 
     loop {

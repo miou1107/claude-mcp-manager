@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **MCP marketplace**: the manager page opens on **Browse MCP servers**. A **Recommended** list sits at the top and public services such as DeepWiki, Notion and GitHub below; each has an Install button, and anything not listed goes through **Custom install**. **Installed MCP servers** shows every server as working, needing a sign-in, or having a problem, from a self-check that runs when the page opens. The recommended list is kept outside this repository and can change without a new release.
+
 ## [0.1.5] - 2026-12-01
 
 - **An old download opens the latest page**: a user who keeps the downloaded app in Applications (or an old `.exe` on the Desktop) and opens it later used to see the page of the version they downloaded, without the version number or the Update button, even after Claude's copy had updated itself. Opening an older copy now starts the installed, newer copy instead, so the page always shows the latest version. If the installed copy does not open a page within a few seconds, the older copy opens its own page as before. Copies downloaded before this release still open their own old page once more; downloading the app again fixes that.
