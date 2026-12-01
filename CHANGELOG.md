@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-01
+
 - **MCP marketplace**: the manager page opens on **Browse MCP servers**. A **Recommended** list sits at the top and public services such as DeepWiki, Notion and GitHub below; each has an Install button, and anything not listed goes through **Custom install**. **Installed MCP servers** shows every server as working, needing a sign-in, or having a problem, from a self-check that runs when the page opens. The recommended list is kept outside this repository and can change without a new release.
 
 ## [0.1.5] - 2026-12-01
