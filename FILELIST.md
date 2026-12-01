@@ -35,7 +35,7 @@
 | `docs/index.html`, `docs/zh-tw/index.html` | GitHub Pages homepage, English and Traditional Chinese |
 | `docs/assets/` | Homepage logo and screenshots (fake sample data) |
 | `docs/.nojekyll` | Tells GitHub Pages to serve the folder as plain files |
-| `openspec/` | OpenSpec change `add-mcp-manager`: proposal, design, specs, tasks |
+| `openspec/` | OpenSpec changes `add-mcp-manager`, `show-profile-account`, `add-update-button`: proposals, specs, tasks |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | Documentation and license |
 
 ## Rust rewrite (`rust/`, in progress)
@@ -46,8 +46,8 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 |---|---|
 | `Cargo.toml` | Crate manifest and size-optimized release profile |
 | `rust/main.rs` | Entry point: manager page (no arguments) or `bridge <url>` |
-| `rust/manager.rs` | Manager mode: self-install, local server, browser, idle exit, update check |
-| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), embeds the page |
+| `rust/manager.rs` | Manager mode: self-install, local server, browser, idle exit, latest-release lookup |
+| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, embeds the page |
 | `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage |
 | `rust/leveldb.rs` | Read-only LevelDB reader (log and snappy-compressed table files) |
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; backups |

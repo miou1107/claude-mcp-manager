@@ -68,9 +68,14 @@ fn acquire_lock(dir: &Path) -> Option<PathBuf> {
     }
 }
 
+// Whole-request limits: a stalled download must fail, not hang the update (and the page's button).
+const JSON_TIMEOUT: Duration = Duration::from_secs(30);
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+
 fn get_bytes(url: &str) -> Result<Vec<u8>, String> {
     let resp = agent()
         .get(url)
+        .timeout(DOWNLOAD_TIMEOUT)
         .set("user-agent", "claude-mcp-manager")
         .set("accept", "*/*")
         .call()
@@ -87,6 +92,7 @@ fn get_bytes(url: &str) -> Result<Vec<u8>, String> {
 fn get_json(url: &str) -> Result<serde_json::Value, String> {
     let resp = agent()
         .get(url)
+        .timeout(JSON_TIMEOUT)
         .set("user-agent", "claude-mcp-manager")
         .set("accept", "application/vnd.github+json")
         .call()
@@ -114,26 +120,49 @@ fn hex_sha256(data: &[u8]) -> String {
     d.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+// The version this computer has: the running program's, or a newer one an update already installed
+// (the running process keeps its old version until it restarts).
+pub fn current_version(dir: &Path, running_version: &str) -> String {
+    match installed_version(dir) {
+        Some(inst) if newer(&inst, running_version) => inst,
+        _ => running_version.to_string(),
+    }
+}
+
+// Whether the page should offer the update button.
+pub fn update_available(current: &str, latest_tag: Option<&str>, platform_supported: bool) -> bool {
+    platform_supported && latest_tag.map(|t| newer(t, current)).unwrap_or(false)
+}
+
+fn latest_release() -> Result<serde_json::Value, String> {
+    get_json(&format!("{API}/repos/{REPO}/releases/latest"))
+}
+
+// The tag of the latest published release (drafts are never "latest").
+pub fn latest_tag() -> Result<String, String> {
+    let release = latest_release()?;
+    release
+        .get("tag_name")
+        .and_then(|v| v.as_str())
+        .map(String::from)
+        .ok_or_else(|| "no_tag".to_string())
+}
+
 // Checks the latest release and installs it if it is newer and fully verified.
-// Returns a short status string for the log.
-pub fn check_for_update(current_version: &str) -> String {
+// Returns a short status string for the log ("updated: X.Y.Z" when it installed one).
+pub fn check_for_update(running_version: &str) -> String {
     let dir = install_dir();
     let Some(name) = asset_name() else {
         return "unsupported_platform".into();
     };
-    let release = match get_json(&format!("{API}/repos/{REPO}/releases/latest")) {
+    let release = match latest_release() {
         Ok(r) => r,
         Err(e) => return format!("release_check_failed: {e}"),
     };
     mark_checked(&dir);
 
     let tag = release.get("tag_name").and_then(|v| v.as_str()).unwrap_or("");
-    let have = || -> String {
-        match installed_version(&dir) {
-            Some(inst) if newer(&inst, current_version) => inst,
-            _ => current_version.to_string(),
-        }
-    };
+    let have = || current_version(&dir, running_version);
     if !newer(tag, &have()) {
         return "up_to_date".into();
     }
@@ -250,5 +279,51 @@ struct LockGuard(PathBuf);
 impl Drop for LockGuard {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static N: AtomicU32 = AtomicU32::new(0);
+
+    fn tmp() -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "cmm-upd-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::SeqCst)
+        ));
+        let _ = std::fs::create_dir_all(&d);
+        d
+    }
+
+    #[test]
+    fn current_version_prefers_a_newer_recorded_install() {
+        let d = tmp();
+        record_installed_version(&d, "0.1.2");
+        assert_eq!(current_version(&d, "0.1.1"), "0.1.2");
+    }
+
+    #[test]
+    fn current_version_ignores_an_older_recorded_install() {
+        let d = tmp();
+        record_installed_version(&d, "0.1.0");
+        assert_eq!(current_version(&d, "0.1.1"), "0.1.1");
+    }
+
+    #[test]
+    fn current_version_without_a_record_is_the_running_version() {
+        assert_eq!(current_version(&tmp(), "0.1.1"), "0.1.1");
+    }
+
+    #[test]
+    fn update_is_offered_only_for_a_newer_release_on_a_supported_platform() {
+        assert!(update_available("0.1.1", Some("v0.1.2"), true));
+        assert!(!update_available("0.1.2", Some("v0.1.2"), true));
+        assert!(!update_available("0.1.3", Some("v0.1.2"), true));
+        assert!(!update_available("0.1.1", None, true));
+        assert!(!update_available("0.1.1", Some("v0.1.2"), false));
     }
 }

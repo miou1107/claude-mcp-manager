@@ -76,9 +76,12 @@ exactly as they were. A config file that is not valid JSON is never written.
 
 ## Updates
 
-The program checks this repository's latest GitHub Release every time the page opens, and at most
-once a day when Claude starts a bridge. A newer version is downloaded in the background and installed
-in place only when:
+The manager page shows the installed version under its title. When this repository's latest GitHub
+Release is newer, an **Update** button appears next to it; pressing it installs the release, and the
+page then offers to restart Claude. Opening the page never installs anything by itself.
+
+Bridges started by Claude also check at most once a day and install a newer version in the background.
+Either way, a release is installed in place only when:
 
 1. `SHA256SUMS` carries a valid Ed25519 signature from the release key (the public key is compiled in,
    the private key never touches GitHub),
