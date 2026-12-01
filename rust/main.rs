@@ -3,6 +3,7 @@
 //   bridge <url>    stdio MCP server that forwards to a remote MCP server (started by Claude)
 mod account;
 mod bridge;
+mod catalog;
 mod claude_app;
 mod config;
 mod install;

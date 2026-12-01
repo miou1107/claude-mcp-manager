@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const page = fs.readFileSync(path.join(ROOT, "src/ui/index.html"), "utf8");
-const prototype = fs.readFileSync(path.join(ROOT, "docs/prototype/index.html"), "utf8");
+// The marketplace prototype the owner approved on 2026-12-01 (sample data replaced with examples).
+const prototype = fs.readFileSync(path.join(ROOT, "docs/prototype/marketplace.html"), "utf8");
 
 // Chinese text the owner approved on 2026-11-30 for cases the prototype does not show.
 const APPROVED_ADDITIONS = [
@@ -16,6 +17,8 @@ const APPROVED_ADDITIONS = [
   "授權完成", "可關閉此頁，回到 Claude", "授權未完成", "請關閉此頁，回到 Claude 再試一次",
   // Version and update button, prototype approved by the owner on 2026-12-01.
   "版本更新", "更新中…", "已更新至 v0.1.2，重新啟動 Claude 後生效",
+  // Label for MCP servers that run as a local program, approved with the first prototype.
+  "本機程式",
 ];
 const approved = (p) => prototype.includes(p) || APPROVED_ADDITIONS.some((a) => a.includes(p));
 
@@ -29,7 +32,9 @@ test("every Chinese string on the page is approved text", () => {
 });
 
 test("the page CSS is the prototype CSS", () => {
-  const css = (html) => html.match(/<style>([\s\S]*?)<\/style>/)[1].trim();
+  // The page leaves out the prototype's web-font import: the local page loads nothing from outside.
+  const css = (html) => html.match(/<style>([\s\S]*?)<\/style>/)[1]
+    .split("\n").filter((l) => !l.trim().startsWith("@import")).join("\n").trim();
   assert.equal(css(page), css(prototype));
 });
 

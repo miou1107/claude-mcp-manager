@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use std::io::Read;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tiny_http::{Header, Method, Request, Response};
@@ -19,6 +20,57 @@ pub struct Ctx {
     pub port: u16,
     pub last_beat: Arc<AtomicU64>,
     pub update: Arc<Mutex<UpdateState>>,
+    pub catalog: Arc<Mutex<CatalogState>>,
+    pub checks: Arc<Mutex<HashMap<String, CheckJob>>>,
+}
+
+// A self-check per profile. It probes every installed server (up to 15 seconds each), so it runs on a
+// worker thread and the page asks for the result; the server keeps answering meanwhile.
+#[derive(Default)]
+pub struct CheckJob {
+    pub running: bool,
+    pub checks: Option<Value>,
+}
+
+fn check_json(job: Option<&CheckJob>) -> Value {
+    match job {
+        Some(j) => json!({ "running": j.running, "checks": j.checks }),
+        None => json!({ "running": false, "checks": null }),
+    }
+}
+
+fn start_check(ctx: &Ctx, profile: &str) -> Resp {
+    let Ok(dir) = find_dir(profile) else {
+        return json_resp(400, &json!({ "error": "unknown_profile" }));
+    };
+    let mut jobs = ctx.checks.lock().unwrap();
+    let job = jobs.entry(profile.to_string()).or_default();
+    if !job.running {
+        job.running = true;
+        let shared = ctx.checks.clone();
+        let exe = ctx.exe.clone();
+        let name = profile.to_string();
+        std::thread::spawn(move || {
+            let checks = crate::selfcheck::self_check(&dir, &exe, &platform::install_dir());
+            let mut jobs = shared.lock().unwrap();
+            let job = jobs.entry(name).or_default();
+            job.checks = serde_json::to_value(checks).ok();
+            job.running = false;
+        });
+    }
+    json_resp(200, &check_json(Some(job)))
+}
+
+fn query_param(url: &str, key: &str) -> Option<String> {
+    let q = url.split_once('?')?.1;
+    url::form_urlencoded::parse(q.as_bytes()).find(|(k, _)| k == key).map(|(_, v)| v.into_owned())
+}
+
+// The recommended servers, fetched once on a worker thread when the page starts.
+#[derive(Default)]
+pub struct CatalogState {
+    pub checked: bool,
+    pub items: Vec<Value>,
 }
 
 // What the page knows about releases. The lookup and the install run on worker threads, so the
@@ -229,21 +281,11 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
             Err(_) => json_resp(400, &json!({ "error": "unknown_profile" })),
         },
         ("/api/selfcheck", Method::Get) => {
-            let profile = url
-                .split_once('?')
-                .and_then(|(_, q)| {
-                    q.split('&')
-                        .filter_map(|kv| kv.split_once('='))
-                        .find(|(k, _)| *k == "profile")
-                        .map(|(_, v)| v.replace("%20", " ").replace('+', " "))
-                })
-                .unwrap_or_default();
-            match find_dir(&profile) {
-                Ok(dir) => json_resp(
-                    200,
-                    &json!({ "checks": crate::selfcheck::self_check(&dir, &ctx.exe, &crate::platform::install_dir()) }),
-                ),
-                Err(_) => json_resp(400, &json!({ "error": "unknown_profile" })),
+            let profile = query_param(&url, "profile").unwrap_or_default();
+            if query_param(&url, "start").is_some() {
+                start_check(ctx, &profile)
+            } else {
+                json_resp(200, &check_json(ctx.checks.lock().unwrap().get(&profile)))
             }
         }
         ("/api/restart", Method::Post) => json_resp(200, &claude_app::restart_claude()),
@@ -252,7 +294,24 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
             json_resp(200, &version_json(&st))
         }
         ("/api/update", Method::Post) => json_resp(200, &start_update(&ctx.update)),
+        ("/api/catalog", Method::Get) => {
+            let st = ctx.catalog.lock().unwrap();
+            json_resp(200, &json!({ "checked": st.checked, "items": st.items }))
+        }
         _ => json_resp(404, &json!({ "error": "not_found" })),
     };
     let _ = req.respond(resp);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::query_param;
+
+    #[test]
+    fn profile_names_with_any_characters_survive_the_query() {
+        let url = "/api/selfcheck?profile=Claude%20%26%20Co%23%E5%B7%A5&start=1";
+        assert_eq!(query_param(url, "profile").as_deref(), Some("Claude & Co#\u{5de5}"));
+        assert_eq!(query_param(url, "start").as_deref(), Some("1"));
+        assert_eq!(query_param("/api/selfcheck", "profile"), None);
+    }
 }

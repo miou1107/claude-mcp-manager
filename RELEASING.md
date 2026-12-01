@@ -30,6 +30,9 @@ buttons serve the new build (the links point at the latest release).
 - The **release private key** at `~/.config/claude-mcp-manager/release-signing-key.pem`
   (or set `CMM_RELEASE_KEY=/path/to/key.pem`). This must be the **same key** used for v0.1.0 / v0.1.1,
   because its public half is compiled into every build and the auto-updater only trusts that key.
+- The repository secret **`CMM_CATALOG_URL`** (address of the recommended-servers list). The release
+  workflow passes it to `cargo build`; without it the build works but the page shows no
+  recommendations. Check it with `gh secret list --repo miou1107/claude-mcp-manager`.
 
 ### Check it worked
 

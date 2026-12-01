@@ -6,314 +6,1846 @@
 <title>MCP Manager</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
-/* Layout: one centered work column, header bar with profile picker and add button, two lists stacked */
 :root {
-  --bg: #f3f5f8;
-  --panel: #ffffff;
-  --fg: #1b2230;
-  --muted: #5d6779;
-  --line: #dde2ea;
-  --accent: #2f5bd3;
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-subtle: #f8f9fb;
+  --surface-hover: #eff2f5;
+  --fg: #11161d;
+  --fg-secondary: #465160;
+  --fg-muted: #687485;
+  --border: #dfe3ea;
+  --border-strong: #c3cbd7;
+  --accent: #0c6b63;
+  --accent-hover: #09564f;
   --accent-fg: #ffffff;
-  --accent-soft: #e6ecfb;
-  --chip-url: #e3f2ec;
-  --chip-url-fg: #1d6b4a;
-  --chip-local: #eef0f4;
-  --chip-local-fg: #4a5466;
-  --danger: #c53b3b;
-  --danger-soft: #fbe9e9;
-  --ok-soft: #e8f4ee;
-  --ok-fg: #1d6b4a;
-  --shadow: 0 10px 30px rgba(20, 30, 50, .18);
-  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --accent-soft: #e6f4f2;
+  --accent-soft-fg: #0a5952;
+  --ok-bg: #e7f6ee;
+  --ok-border: #bfe5d0;
+  --ok-fg: #136841;
+  --ok-dot: #198754;
+  --warn-bg: #fef4e2;
+  --warn-border: #f0cf8f;
+  --warn-fg: #915206;
+  --warn-dot: #d97706;
+  --danger-bg: #fdecec;
+  --danger-border: #f3c0c0;
+  --danger-fg: #b42323;
+  --danger-dot: #dc2626;
+  --danger-solid: #c62828;
+  --danger-solid-hover: #a71f1f;
+  --danger-solid-fg: #ffffff;
+  --tag-bg: #edf0f4;
+  --tag-fg: #465160;
+  --backdrop: rgba(17, 22, 29, 0.48);
+  --shadow-modal: 0 18px 44px rgba(17, 22, 29, 0.18);
+  --focus-ring: #0c6b63;
+  --ops: #3d4bc0;
+  --ops-hover: #313d9f;
+  --ops-fg: #ffffff;
+  --ops-soft: #e9ecfb;
+  --ops-soft-fg: #2f3a9a;
+  --ops-border: #cdd3f3;
+  --ops-surface: #f5f6fe;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #12161d; --panel: #1a2029; --fg: #e6eaf1; --muted: #9aa4b5; --line: #2b3340;
-    --accent: #6f93f2; --accent-fg: #0e1420; --accent-soft: #223152;
-    --chip-url: #173528; --chip-url-fg: #7fd1a8; --chip-local: #262d38; --chip-local-fg: #b4bdcc;
-    --danger: #f07a7a; --danger-soft: #3a1f22; --ok-soft: #173528; --ok-fg: #7fd1a8;
-    --shadow: 0 10px 30px rgba(0, 0, 0, .5);
+    --bg: #0e1116;
+    --surface: #161b22;
+    --surface-subtle: #1c222b;
+    --surface-hover: #222a35;
+    --fg: #edf1f7;
+    --fg-secondary: #b7c1d0;
+    --fg-muted: #8490a3;
+    --border: #27303d;
+    --border-strong: #3a4658;
+    --accent: #2eb8ab;
+    --accent-hover: #3dc7ba;
+    --accent-fg: #071c1a;
+    --accent-soft: #122d2b;
+    --accent-soft-fg: #5ed8cc;
+    --ok-bg: #112b20;
+    --ok-border: #204d3a;
+    --ok-fg: #6cd9a3;
+    --ok-dot: #34d399;
+    --warn-bg: #2e220f;
+    --warn-border: #5c4318;
+    --warn-fg: #f5b855;
+    --warn-dot: #f59e0b;
+    --danger-bg: #311518;
+    --danger-border: #61262c;
+    --danger-fg: #f88787;
+    --danger-dot: #f87171;
+    --danger-solid: #d6363f;
+    --danger-solid-hover: #e54851;
+    --danger-solid-fg: #ffffff;
+    --tag-bg: #212834;
+    --tag-fg: #b7c1d0;
+    --backdrop: rgba(0, 0, 0, 0.68);
+    --shadow-modal: 0 22px 52px rgba(0, 0, 0, 0.55);
+    --focus-ring: #2eb8ab;
+      --ops: #8e9af2;
+      --ops-hover: #a5aff5;
+      --ops-fg: #0c1033;
+      --ops-soft: #1d2246;
+      --ops-soft-fg: #b3bcf8;
+      --ops-border: #313a78;
+      --ops-surface: #151a35;
     color-scheme: dark;
   }
 }
+
 :root[data-theme="dark"] {
-  --bg: #12161d; --panel: #1a2029; --fg: #e6eaf1; --muted: #9aa4b5; --line: #2b3340;
-  --accent: #6f93f2; --accent-fg: #0e1420; --accent-soft: #223152;
-  --chip-url: #173528; --chip-url-fg: #7fd1a8; --chip-local: #262d38; --chip-local-fg: #b4bdcc;
-  --danger: #f07a7a; --danger-soft: #3a1f22; --ok-soft: #173528; --ok-fg: #7fd1a8;
-  --shadow: 0 10px 30px rgba(0, 0, 0, .5);
+  --bg: #0e1116;
+  --surface: #161b22;
+  --surface-subtle: #1c222b;
+  --surface-hover: #222a35;
+  --fg: #edf1f7;
+  --fg-secondary: #b7c1d0;
+  --fg-muted: #8490a3;
+  --border: #27303d;
+  --border-strong: #3a4658;
+  --accent: #2eb8ab;
+  --accent-hover: #3dc7ba;
+  --accent-fg: #071c1a;
+  --accent-soft: #122d2b;
+  --accent-soft-fg: #5ed8cc;
+  --ok-bg: #112b20;
+  --ok-border: #204d3a;
+  --ok-fg: #6cd9a3;
+  --ok-dot: #34d399;
+  --warn-bg: #2e220f;
+  --warn-border: #5c4318;
+  --warn-fg: #f5b855;
+  --warn-dot: #f59e0b;
+  --danger-bg: #311518;
+  --danger-border: #61262c;
+  --danger-fg: #f88787;
+  --danger-dot: #f87171;
+  --danger-solid: #d6363f;
+  --danger-solid-hover: #e54851;
+  --danger-solid-fg: #ffffff;
+  --tag-bg: #212834;
+  --tag-fg: #b7c1d0;
+  --backdrop: rgba(0, 0, 0, 0.68);
+  --shadow-modal: 0 22px 52px rgba(0, 0, 0, 0.55);
+  --focus-ring: #2eb8ab;
+  --ops: #8e9af2;
+  --ops-hover: #a5aff5;
+  --ops-fg: #0c1033;
+  --ops-soft: #1d2246;
+  --ops-soft-fg: #b3bcf8;
+  --ops-border: #313a78;
+  --ops-surface: #151a35;
   color-scheme: dark;
 }
-* { box-sizing: border-box; }
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
 body {
-  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 28px 48px;
+  padding-block: 24px 48px;
 }
-.wrap { max-width: 880px; margin: 0 auto; display: grid; gap: 20px; }
-header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
-h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: .01em; }
-.tagline { margin: 2px 0 0; color: var(--muted); font-family: var(--font-mono); font-size: 13px; }
-.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-label.picker { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
-select, input {
-  font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
-  border-radius: 8px; padding: 7px 10px; min-width: 0;
-}
-input { width: 100%; }
-input.mono, .mono { font-family: var(--font-mono); font-size: 13.5px; }
-button {
-  font: inherit; font-size: 14px; border-radius: 8px; padding: 7px 14px; cursor: pointer;
-  border: 1px solid var(--line); background: var(--panel); color: var(--fg);
-}
-button:hover { border-color: var(--muted); }
-button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
-button.primary:hover { filter: brightness(1.06); }
-button.danger { color: var(--danger); }
-button.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
-button.small { padding: 4px 10px; font-size: 13px; }
 
-.banner {
-  display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between;
-  background: var(--ok-soft); color: var(--ok-fg); border-radius: 10px; padding: 10px 14px; font-weight: 500;
+button, input, select {
+  font: inherit;
+  color: inherit;
 }
-.banner .acts { display: flex; gap: 8px; }
 
-section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.panel-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 14px 18px; border-bottom: 1px solid var(--line); }
-.panel-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
-.count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
-.panel-note { color: var(--muted); font-size: 13px; margin-left: auto; }
-ul.rows { list-style: none; margin: 0; padding: 0; }
-.row {
-  display: grid; grid-template-columns: minmax(110px, 160px) 84px minmax(0, 1fr) auto;
-  gap: 12px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line);
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
-.row:first-child { border-top: 0; }
-.row.ext { grid-template-columns: minmax(0, 1fr) auto; }
-.name { font-weight: 500; overflow-wrap: anywhere; }
-.src { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.chip { justify-self: start; font-size: 12.5px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
-.chip.url { background: var(--chip-url); color: var(--chip-url-fg); }
-.chip.local { background: var(--chip-local); color: var(--chip-local-fg); }
-.chip.dir { background: var(--accent-soft); color: var(--accent); }
-.acts { display: flex; gap: 6px; }
-.row.fresh { animation: flash 1.6s ease-out; }
-@keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
-.empty { padding: 22px 18px; color: var(--muted); }
-.foot { color: var(--muted); font-size: 13px; text-align: center; }
 
-.overlay {
-  position: fixed; inset: 0; background: rgba(10, 14, 22, .45); display: grid; place-items: center;
-  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  z-index: 20;
+[hidden] {
+  display: none !important;
 }
-.dialog {
-  width: min(460px, 100%); background: var(--panel); border-radius: 14px; box-shadow: var(--shadow);
-  padding: 20px; display: grid; gap: 14px;
-}
-.dialog h3 { margin: 0; font-size: 18px; }
-.field { display: grid; gap: 6px; }
-.field > span { font-size: 14px; font-weight: 500; }
-.hint { color: var(--muted); font-size: 12.5px; }
-.err { color: var(--danger); font-size: 13px; }
-.dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
-.confirm-text { margin: 0; font-size: 16px; }
 
-@media (max-width: 620px) {
-  .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name chip" "src src" "acts acts"; gap: 6px 12px; }
-  .row .name { grid-area: name; } .row .chip { grid-area: chip; justify-self: end; }
-  .row .src { grid-area: src; } .row .acts { grid-area: acts; }
-  .row.ext { grid-template-areas: none; }
-  .row.ext .chip { justify-self: end; }
-  .panel-note { margin-left: 0; width: 100%; }
+.app-shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
 }
-@media (prefers-reduced-motion: reduce) { .row.fresh { animation: none; } }
-</style>
-<style>
-/* The prototype ran where [hidden] was already forced; outside it the .overlay/.banner display rules win. */
-[hidden] { display: none !important; }
-/* Version line under the title, with the update button when a newer release exists. */
-.ver { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 2px; }
-.ver .tagline { margin: 0; }
-button.update { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 500; padding: 3px 10px; }
-button.update:disabled { border-color: var(--line); background: var(--chip-local); color: var(--muted); cursor: default; }
+
+/* Sidebar Rail */
+.rail {
+  position: sticky;
+  top: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  display: grid;
+  gap: 18px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.brand-mark svg {
+  width: 20px;
+  height: 20px;
+}
+
+.brand-text {
+  min-width: 0;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.brand-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+}
+
+.profile-block {
+  display: grid;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  letter-spacing: 0.02em;
+}
+
+.select-wrap {
+  position: relative;
+  display: grid;
+}
+
+.profile-select {
+  width: 100%;
+  min-width: 0;
+  appearance: none;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 30px 8px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  cursor: pointer;
+  text-overflow: ellipsis;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.profile-select:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.select-caret {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+/* Primary Nav */
+.nav-list {
+  display: grid;
+  gap: 4px;
+}
+
+.nav-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-btn:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+.nav-btn[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent-soft-fg);
+  font-weight: 600;
+}
+
+.nav-btn svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.nav-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+}
+
+.nav-btn[aria-current="page"] .nav-count {
+  background: var(--surface);
+  color: var(--accent-soft-fg);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.status-dot.ok { background: var(--ok-dot); }
+.status-dot.warn { background: var(--warn-dot); }
+.status-dot.danger { background: var(--danger-dot); }
+
+.rail-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 0;
+  border: 0;
+}
+
+.rail-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-subtle {
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  color: var(--fg-secondary);
+}
+
+.btn-subtle:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+.btn-danger-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--fg-muted);
+}
+
+.btn-danger-ghost:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-fg);
+}
+
+.btn-danger-solid {
+  background: var(--danger-solid);
+  border-color: var(--danger-solid);
+  color: var(--danger-solid-fg);
+  font-weight: 600;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  background: var(--danger-solid-hover);
+  border-color: var(--danger-solid-hover);
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 7px;
+}
+
+.btn-block {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 8px 10px;
+}
+
+.rail-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.version-text {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.update-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0 0 0 var(--accent);
+  animation: update-pulse 2.4s ease-out infinite;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.update-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+@keyframes update-pulse {
+  0% { box-shadow: 0 0 0 0 var(--accent); }
+  70% { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-btn { animation: none; }
+}
+
+.update-btn:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.update-btn.latest,
+.update-btn:disabled {
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  color: var(--fg-muted);
+  font-weight: 500;
+  animation: none;
+}
+
+/* Main Stage */
+.stage {
+  min-width: 0;
+  display: grid;
+  gap: 20px;
+}
+
+/* Restart Banner */
+.restart-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.restart-banner.is-done {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+}
+
+.banner-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.banner-left svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.banner-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.banner-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.banner-hint {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Toolbar */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.search-wrap {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 34px 8px 34px;
+  font-size: 14px;
+  color: var(--fg);
+  transition: border-color 0.15s ease;
+}
+
+.search-input::placeholder {
+  color: var(--fg-muted);
+}
+
+.search-input:hover {
+  border-color: var(--border-strong);
+}
+
+.search-input:focus {
+  border-color: var(--accent);
+}
+
+.search-clear {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-pill {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-pill:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+.filter-pill[aria-pressed="true"] {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--surface);
+}
+
+/* Section Headers */
+.section-block {
+  display: grid;
+  gap: 12px;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.section-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.section-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent-soft-fg);
+}
+
+.section-count {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Company Grid (Structured Tiles) */
+.co-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 12px;
+}
+
+.co-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  position: relative;
+  transition: border-color 0.15s ease;
+}
+
+.co-tile:hover {
+  border-color: var(--border-strong);
+}
+
+.co-tile.is-installed {
+  border-left: 3px solid var(--accent);
+  padding-left: 14px;
+}
+
+.co-tile.needs-attention {
+  border-left: 3px solid var(--warn-dot);
+  padding-left: 14px;
+}
+
+.tool-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent-soft-fg);
+  flex-shrink: 0;
+}
+
+.tool-mark.pub {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--fg-secondary);
+}
+
+.tool-mark svg {
+  width: 19px;
+  height: 19px;
+}
+
+.co-tile .tool-mark {
+  grid-row: 1 / span 2;
+  align-self: start;
+}
+
+.co-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.tool-name {
+  font-weight: 700;
+  font-size: 14.5px;
+  color: var(--fg);
+  letter-spacing: -0.01em;
+}
+
+.tool-desc {
+  font-size: 13.5px;
+  color: var(--fg-secondary);
+  margin: 0;
+  min-width: 0;
+}
+
+.co-tile .tool-desc {
+  grid-column: 2;
+}
+
+.co-tile .tile-action {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  align-self: center;
+}
+
+.co-tile .tile-foot {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* Status Pills */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill-ok {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+}
+
+.pill-warn {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.pill-danger {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+
+.pill-muted {
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+}
+
+.inline-hint {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+
+/* Public Directory List (Distinct High-Density Rows) */
+.list-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.dir-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pub-row {
+  display: grid;
+  grid-template-columns: 34px minmax(150px, 210px) minmax(0, 1fr) auto;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  transition: background-color 0.12s ease;
+}
+
+.pub-row:first-child {
+  border-top: 0;
+}
+
+.pub-row:hover {
+  background: var(--surface-subtle);
+}
+
+.pub-ident {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.pub-publisher {
+  font-size: 12px;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+  padding: 1px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.pub-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: end;
+}
+
+.installed-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.installed-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ok-fg);
+  white-space: nowrap;
+}
+
+.custom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  color: var(--fg-muted);
+  font-size: 14px;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Empty State */
+.empty-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 28px 18px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: var(--fg-muted);
+}
+
+/* Installed View */
+.health-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.health-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.health-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.health-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inst-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 13px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.inst-row:first-child {
+  border-top: 0;
+}
+
+.inst-main {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.inst-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.inst-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+  color: var(--fg-secondary);
+}
+
+.inst-status-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.inst-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: end;
+}
+
+/* Read-only Built-in Extensions */
+.builtin-panel {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.builtin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.builtin-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg-secondary);
+}
+
+.builtin-title svg {
+  width: 15px;
+  height: 15px;
+  color: var(--fg-muted);
+  flex-shrink: 0;
+}
+
+.builtin-empty {
+  margin: 0;
+  padding: 18px 16px;
+  font-size: 13.5px;
+  color: var(--fg-muted);
+}
+
+/* Spinner */
+.spinner {
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 999px;
+  display: inline-block;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Modal Dialogs */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 100;
+}
+
+.modal {
+  width: min(430px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-modal);
+  padding: 20px;
+  display: grid;
+  gap: 16px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+}
+
+.icon-close {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.icon-close:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+.modal-body-text {
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--fg-secondary);
+}
+
+.form-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.form-field {
+  display: grid;
+  gap: 6px;
+}
+
+.text-input {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 11px;
+  font-size: 14px;
+  color: var(--fg);
+}
+
+.text-input.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.text-input:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.text-input[aria-invalid="true"] {
+  border-color: var(--danger-dot);
+}
+
+.field-error {
+  font-size: 12.5px;
+  color: var(--danger-fg);
+  font-weight: 500;
+  min-height: 18px;
+}
+
+.modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 859px) {
+  body {
+    padding-block: 16px 36px;
+  }
+
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .rail {
+    position: static;
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .rail-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .rail-foot-desktop {
+    display: none;
+  }
+
+  .rail-foot-mobile {
+    display: flex;
+  }
+
+  .nav-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    background: var(--surface-subtle);
+    padding: 4px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+  }
+
+  .nav-btn {
+    justify-content: center;
+    padding: 8px 10px;
+  }
+
+  .nav-label {
+    flex: initial;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .rail-divider {
+    display: none;
+  }
+
+  .rail-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .btn-block {
+    justify-content: center;
+  }
+}
+
+@media (min-width: 860px) {
+  .rail-foot-mobile {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .co-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pub-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding: 12px 14px;
+  }
+
+  .pub-row .tool-mark {
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  .pub-row .pub-ident {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .pub-row .tool-desc {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .pub-row .pub-action {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .inst-row {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 8px 10px;
+    padding: 13px 14px;
+  }
+
+  .inst-row .tool-mark {
+    grid-row: 1;
+    align-self: start;
+  }
+
+  .inst-row .inst-main {
+    grid-column: 2;
+  }
+
+  .inst-row .inst-status-cell {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+
+  .inst-row .inst-actions {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .inst-row .inst-actions .btn {
+    width: 100%;
+  }
+
+  .health-bar {
+    padding: 12px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Ops recommendations: own indigo palette */
+#companySection {
+  background: var(--ops-surface);
+  border: 1px solid var(--ops-border);
+  border-radius: 12px;
+  padding: 14px 16px 16px;
+}
+#companySection .section-title {
+  color: var(--ops-soft-fg);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#companySection .section-title::before {
+  content: "";
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--ops);
+}
+#companySection .co-tile { border-color: var(--ops-border); }
+#companySection .co-tile:hover { border-color: var(--ops); }
+#companySection .co-tile.is-installed { border-left-color: var(--ops); }
+#companySection .tool-mark { background: var(--ops-soft); color: var(--ops-soft-fg); }
+#companySection .co-tile .tile-foot { border-top-color: var(--ops-border); }
+#companySection .btn-primary { background: var(--ops); border-color: var(--ops); color: var(--ops-fg); }
+#companySection .btn-primary:hover:not(:disabled) { background: var(--ops-hover); border-color: var(--ops-hover); }
+#companySection :focus-visible { outline-color: var(--ops); }
+
+/* Ops tiles: equal size, single-line text with ellipsis */
+#companySection .co-grid { grid-auto-rows: 1fr; }
+#companySection .co-tile { height: 100%; min-height: 76px; align-items: center; }
+#companySection .co-tile .tool-mark { align-self: center; }
+#companySection .co-title-row { flex-wrap: nowrap; }
+#companySection .co-title-row .tool-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#companySection .co-title-row .pill { flex-shrink: 0; }
+#companySection .co-tile .tool-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Icon-only remove button */
+.btn.btn-icon { padding: 0; width: 30px; height: 30px; justify-content: center; flex-shrink: 0; }
+.btn.btn-icon svg { width: 16px; height: 16px; }
+/* Ops tile title: keep the name readable before the status tag */
+#companySection .co-title-row .tool-name { flex: 0 0 auto; max-width: 70%; }
+#companySection .co-title-row .pill { flex: 0 0 auto; white-space: nowrap; }
+#companySection .co-title-row { overflow: hidden; }
+
+/* Link-out icon button to the service website or docs */
+.btn.btn-ghost-link { background: transparent; border-color: transparent; color: var(--fg-muted); text-decoration: none; }
+.btn.btn-ghost-link:hover { background: var(--surface-hover); color: var(--accent); }
+#companySection .btn.btn-ghost-link:hover { color: var(--ops); }
+.co-tile .tile-action { display: flex; align-items: center; gap: 4px; }
+
+@media (max-width: 480px) {
+  .co-tile { grid-template-columns: 38px minmax(0, 1fr); }
+  .co-tile .tile-action { grid-row: 3; grid-column: 2; justify-self: start; margin-top: 4px; }
+  .co-tile .tool-mark { grid-row: 1 / span 2; }
+}
+/* Remove: a real outlined button in the danger color */
+.btn.btn-remove { background: var(--surface); border-color: var(--danger-border); color: var(--danger-fg); }
+.btn.btn-remove:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger-fg); }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1 data-i18n="title"></h1>
-      <div class="ver">
-        <p class="tagline">for Claude Desktop<span id="verText"></span></p>
-        <button class="small update" id="updateBtn" type="button" hidden></button>
+<div class="app-shell">
+  <aside class="rail" aria-label="MCP">
+    <div class="rail-top-row">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <path d="M17.5 14v7M14 17.5h7"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title" data-i18n="title"></h1>
+          <p class="brand-sub">Claude Desktop</p>
+        </div>
+      </div>
+
+      <div class="rail-foot rail-foot-mobile">
+        <span class="version-text" data-version></span>
+        <button type="button" class="update-btn" data-update-btn hidden></button>
       </div>
     </div>
-    <div class="tools">
-      <label class="picker" for="profile"><span data-i18n="profile"></span>
-        <select id="profile"></select>
-      </label>
-      <button id="checkBtn" type="button" data-i18n="selfCheck"></button>
-      <button class="primary" id="addBtn" type="button" data-i18n="addMcp"></button>
-    </div>
-  </header>
 
-  <div class="banner" id="banner" hidden>
-    <span id="bannerText"></span>
-    <span class="acts">
-      <button class="small" type="button" id="restartBtn" data-i18n="restartClaude"></button>
-    </span>
+    <div class="profile-block">
+      <label class="field-label" for="profileSelect" data-i18n="profile"></label>
+      <div class="select-wrap">
+        <select id="profileSelect" class="profile-select"></select>
+        <svg class="select-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 6l4 4 4-4"/>
+        </svg>
+      </div>
+    </div>
+
+    <nav class="nav-list">
+      <button type="button" class="nav-btn" id="navExplore" aria-current="page">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="6" height="6" rx="1.2"/>
+          <rect x="11" y="3" width="6" height="6" rx="1.2"/>
+          <rect x="3" y="11" width="6" height="6" rx="1.2"/>
+          <rect x="11" y="11" width="6" height="6" rx="1.2"/>
+        </svg>
+        <span class="nav-label" data-i18n="navExplore"></span>
+      </button>
+
+      <button type="button" class="nav-btn" id="navInstalled">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 10.5l4 4 8-9"/>
+        </svg>
+        <span class="nav-label" data-i18n="navInstalled"></span>
+        <span class="nav-meta"><span class="status-dot" id="navStatusDot" hidden></span></span>
+      </button>
+    </nav>
+
+    <hr class="rail-divider">
+
+    <div class="rail-foot rail-foot-desktop">
+      <span class="version-text" data-version></span>
+      <button type="button" class="update-btn" data-update-btn hidden></button>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div id="restartBanner" class="restart-banner" role="status" aria-live="polite" hidden>
+      <div class="banner-left">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16.5 10a6.5 6.5 0 1 1-1.6-4.3"/>
+          <path d="M16.5 3.5v3h-3"/>
+        </svg>
+        <div class="banner-copy">
+          <span class="banner-title" id="bannerTitle"></span>
+          <span class="banner-hint" id="bannerHint"></span>
+        </div>
+      </div>
+      <div class="banner-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="restartBtn" data-i18n="restartClaude"></button>
+        <button type="button" class="btn btn-sm" id="dismissBannerBtn" data-i18n="close" hidden></button>
+      </div>
+    </div>
+
+    <div id="viewExplore" class="stage">
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="9" r="5.5"/>
+            <path d="M13.2 13.2L17 17"/>
+          </svg>
+          <input id="searchInput" class="search-input" type="search" data-i18n-ph="searchPh" autocomplete="off">
+          <button type="button" id="searchClearBtn" class="search-clear" data-i18n-aria="clearSearch" hidden>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <section id="companySection" class="section-block" aria-labelledby="coHeading" hidden>
+        <div class="section-head">
+          <div class="section-title-group">
+            <h2 id="coHeading" class="section-title" data-i18n="recommended"></h2>
+          </div>
+        </div>
+        <div class="co-grid" id="companyGrid"></div>
+      </section>
+
+      <div class="custom-row">
+        <span data-i18n="notInList"></span>
+        <button type="button" class="btn btn-sm" id="listCustomBtn" data-i18n="customInstall"></button>
+      </div>
+
+      <section id="publicSection" class="section-block" aria-labelledby="pubHeading">
+        <div class="section-head">
+          <div class="section-title-group">
+            <h2 id="pubHeading" class="section-title" data-i18n="otherServices"></h2>
+          </div>
+        </div>
+        <div class="list-panel">
+          <ul class="dir-list" id="publicList"></ul>
+        </div>
+      </section>
+
+      <div id="exploreEmpty" class="empty-box" hidden>
+        <span data-i18n="noMatch"></span>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="emptyCustomBtn" data-i18n="customInstall"></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="viewInstalled" class="stage" hidden>
+      <div class="health-bar">
+        <div class="health-left">
+          <h2 class="section-title" data-i18n="navInstalled"></h2>
+          <div class="health-summary" id="healthSummary"></div>
+        </div>
+        <div class="health-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="viewCheckBtn">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 10h3.5l2-5 3 10 2-5h4.5"/>
+            </svg>
+            <span data-i18n="selfCheck"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="list-panel" id="installedPanel">
+        <ul class="dir-list" id="installedList"></ul>
+      </div>
+
+      <div id="installedEmpty" class="empty-box" hidden>
+        <span data-i18n="emptyInstalled"></span>
+        <button type="button" class="btn btn-primary btn-sm" id="goExploreBtn" data-i18n="navExplore"></button>
+      </div>
+
+      <section class="builtin-panel" aria-labelledby="builtinHeading">
+        <div class="builtin-head">
+          <h3 id="builtinHeading" class="builtin-title">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="9" width="12" height="8" rx="1.8"/>
+              <path d="M7 9V6.5a3 3 0 0 1 6 0V9"/>
+            </svg>
+            <span data-i18n="builtin"></span>
+          </h3>
+          <span class="section-count" id="builtinCount">0</span>
+        </div>
+        <p class="builtin-empty" id="builtinEmpty" data-i18n="builtinEmpty"></p>
+        <ul class="dir-list" id="builtinList"></ul>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div id="mcpDialogBackdrop" class="modal-backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mcpDialogTitle">
+    <div class="modal-head">
+      <h2 id="mcpDialogTitle" class="modal-title"></h2>
+      <button type="button" class="icon-close" data-close-modal data-i18n-aria="close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="15" height="15" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8"/>
+        </svg>
+      </button>
+    </div>
+
+    <form id="mcpForm" class="form-grid" novalidate>
+      <div class="form-field">
+        <label class="field-label" for="mcpNameInput" data-i18n="name"></label>
+        <input id="mcpNameInput" class="text-input" type="text" data-i18n-ph="namePh" autocomplete="off" required>
+        <div id="mcpNameError" class="field-error" aria-live="polite"></div>
+      </div>
+
+      <div class="form-field" id="mcpUrlField">
+        <label class="field-label" for="mcpUrlInput" data-i18n="urlLabel"></label>
+        <input id="mcpUrlInput" class="text-input mono" type="url" placeholder="https://example.com/mcp" autocomplete="off" required>
+        <div id="mcpUrlError" class="field-error" aria-live="polite"></div>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close-modal data-i18n="cancel"></button>
+        <button type="submit" class="btn btn-primary" id="mcpSubmitBtn"></button>
+      </div>
+    </form>
   </div>
-
-  <section class="panel" id="checkPanel" aria-labelledby="checkTitle" hidden>
-    <div class="panel-head">
-      <h2 id="checkTitle" data-i18n="checkTitle"></h2>
-      <span class="count" id="checkCount"></span>
-    </div>
-    <ul class="rows" id="checkList"></ul>
-  </section>
-
-  <section class="panel" aria-labelledby="mineTitle">
-    <div class="panel-head">
-      <h2 id="mineTitle" data-i18n="mineTitle"></h2>
-      <span class="count" id="mineCount"></span>
-    </div>
-    <ul class="rows" id="mineList"></ul>
-  </section>
-
-  <section class="panel" aria-labelledby="extTitle">
-    <div class="panel-head">
-      <h2 id="extTitle" data-i18n="extTitle"></h2>
-      <span class="count" id="extCount"></span>
-    </div>
-    <ul class="rows" id="extList"></ul>
-  </section>
-
-  <p class="foot" data-i18n="footer"></p>
 </div>
 
-<div class="overlay" id="formOverlay" hidden>
-  <form class="dialog" id="form" novalidate>
-    <h3 id="formTitle"></h3>
-    <label class="field" for="fName">
-      <span data-i18n="name"></span>
-      <input id="fName" autocomplete="off" placeholder="example">
-      <span class="err" id="fNameErr" hidden data-i18n="dupName"></span>
-    </label>
-    <label class="field" for="fSource">
-      <span data-i18n="mcpUrl"></span>
-      <input id="fSource" class="mono" autocomplete="off" placeholder="https://example.com/mcp">
-      <span class="err" id="fSourceErr" hidden data-i18n="badUrl"></span>
-    </label>
-    <div class="buttons">
-      <button type="button" id="formCancel" data-i18n="cancel"></button>
-      <button type="submit" class="primary" id="formSubmit"></button>
+<div id="restartDialogBackdrop" class="modal-backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="restartDialogTitle">
+    <div class="modal-head">
+      <h2 id="restartDialogTitle" class="modal-title" data-i18n="restartClaude"></h2>
+      <button type="button" class="icon-close" data-close-modal data-i18n-aria="close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="15" height="15" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8"/>
+        </svg>
+      </button>
     </div>
-  </form>
+    <p class="modal-body-text" data-i18n="restartText"></p>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-close-modal data-i18n="cancel"></button>
+      <button type="button" class="btn btn-danger-solid" id="confirmRestartBtn" data-i18n="confirmRestart"></button>
+    </div>
+  </div>
 </div>
 
-<div class="overlay" id="confirmOverlay" hidden>
-  <div class="dialog" role="alertdialog" aria-labelledby="confirmText">
-    <p class="confirm-text" id="confirmText"></p>
-    <div class="buttons">
-      <button type="button" id="confirmCancel" data-i18n="cancel"></button>
-      <button type="button" class="danger-fill" id="confirmOk"></button>
+<div id="removeDialogBackdrop" class="modal-backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="removeDialogTitle">
+    <div class="modal-head">
+      <h2 id="removeDialogTitle" class="modal-title"></h2>
+      <button type="button" class="icon-close" data-close-modal data-i18n-aria="close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="15" height="15" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8"/>
+        </svg>
+      </button>
+    </div>
+    <p class="modal-body-text" id="removeDialogText"></p>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-close-modal data-i18n="cancel"></button>
+      <button type="button" class="btn btn-danger-solid" id="confirmRemoveBtn" data-i18n="confirmRemove"></button>
     </div>
   </div>
 </div>
 
 <script>
-// Strings: zh is the approved prototype text verbatim plus additions the owner approved on
-// 2026-11-30; en is the owner-approved English table.
+// Strings: zh is the approved marketplace prototype text plus additions the owner approved earlier;
+// en follows the same meaning.
 const STR = {
   en: {
     title: "MCP Manager",
     profile: "Profile",
-    addMcp: "Add MCP",
-    restartClaude: "Restart Claude",
-    mineTitle: "Your MCP servers",
-    extTitle: "Built-in Claude extensions (can't be removed)",
-    footer: "Account connectors are in Claude Settings > Connectors",
+    navExplore: "Browse MCP servers",
+    navInstalled: "Installed MCP servers",
+    searchPh: "Search by name or use",
+    clearSearch: "Clear search",
+    recommended: "Recommended",
+    notInList: "Not in the list?",
+    customInstall: "Custom install",
+    otherServices: "Other services",
+    noMatch: "No matching tools",
+    selfCheck: "Self-check",
+    emptyInstalled: "No MCP servers installed yet",
+    builtin: "Built-in Claude extensions (can't be removed)",
+    builtinEmpty: "No extensions in this profile",
     name: "Name",
-    mcpUrl: "MCP URL",
-    dupName: "This name is already in use. Choose another.",
-    badUrl: "Enter a URL that starts with https://",
+    namePh: "e.g. OPS",
+    urlLabel: "URL (HTTPS)",
     cancel: "Cancel",
-    install: "Install",
-    save: "Save",
-    editTitle: (n) => "Edit " + n,
-    chipUrl: "URL",
-    chipLocal: "Local program",
-    edit: "Edit",
-    del: "Delete",
-    emptyMine: "No MCP servers installed yet",
-    emptyExt: "No extensions in this profile",
-    chipDir: "Extensions folder",
-    installed: (n) => "Installed " + n + ". Restart Claude to apply.",
-    saved: (n) => "Saved " + n + ". Restart Claude to apply.",
-    deleted: (n) => "Deleted " + n + ". Restart Claude to apply.",
-    confirmDelete: (n) => "Delete " + n + "?",
-    confirmRestart: "Claude will restart. Conversations in progress will be interrupted.",
-    restart: "Restart",
+    close: "Close",
+    addTitle: "Add MCP",
+    addBtn: "Add",
+    editTitle: "Edit MCP",
+    saveBtn: "Save changes",
+    errName: "Enter a name",
+    errDup: "This name is already in use",
+    errHttps: "Only https:// is supported",
+    errUrl: "Enter a valid URL",
+    restartClaude: "Restart Claude",
+    restartText: "Conversations in progress will be interrupted. Restart now?",
+    confirmRestart: "Restart",
+    removeTitle: (n) => "Remove " + n,
+    removeText: (n) => "Claude will no longer be able to use " + n + ". Remove it?",
+    confirmRemove: "Remove",
+    installedN: (n) => "Installed " + n,
+    addedN: (n) => "Added " + n,
+    updatedN: (n) => "Updated " + n,
+    removedN: (n) => "Removed " + n,
+    applyHint: "Restart Claude to apply",
+    restarting: "Restarting Claude",
+    pleaseWait: "Please wait",
     restarted: "Claude restarted",
+    applied: "Changes applied",
+    restartManual: "Claude did not reopen. Please open Claude yourself.",
     errorGeneric: "Something went wrong. Please try again.",
     errorBadConfig: "Claude's settings file could not be read, so nothing was changed.",
-    restartManual: "Claude did not reopen. Please open Claude yourself.",
-    selfCheck: "Self-check",
-    checking: "Checking…",
-    checkTitle: "Self-check",
-    checkOk: "OK",
-    checkBad: "Problem",
-    update: "Update",
-    updating: "Updating…",
-    updated: (n) => "Updated to v" + n + ". Restart Claude to apply.",
+    needsSignIn: "Needs sign-in",
+    problem: "Problem",
+    ok: "OK",
+    signInHint: "Sign in through the browser on first use",
+    problemHint: "Connection problem. Check the settings.",
+    checking: "Checking",
+    selfChecking: "Self-check running",
+    nOk: (n) => n + " OK",
+    nSignIn: (n) => n + " need sign-in",
+    nProblem: (n) => n + " with problems",
+    zeroItems: "0 items",
+    checkDone: "Self-check complete",
+    install: "Install",
+    installing: "Installing",
+    installedTag: "Installed",
+    remove: "Remove",
+    edit: "Edit",
+    openSite: (n) => "Open the " + n + " website",
+    srcRecommended: "Recommended",
+    srcCustom: "Custom",
+    srcLocal: "Local program",
+    updateTo: (v) => "Update to v" + v,
+    updating: "Updating...",
+    upToDate: "Up to date",
+    updatedTo: (v) => "Updated to v" + v,
   },
   zh: {
     title: "MCP 管理",
     profile: "設定檔",
-    addMcp: "新增 MCP",
-    restartClaude: "重新啟動 Claude",
-    mineTitle: "自行安裝的 MCP",
-    extTitle: "Claude 內建擴充功能(無法移除)",
-    footer: "帳號上的連接器，請至 Claude 設定 > 連接器查看",
+    navExplore: "瀏覽 MCP 市集",
+    navInstalled: "已安裝的MCP",
+    searchPh: "搜尋名稱或用途",
+    clearSearch: "清除搜尋",
+    recommended: "營運推薦",
+    notInList: "清單中沒有需要的 MCP",
+    customInstall: "自訂安裝",
+    otherServices: "其他第三方服務",
+    noMatch: "找不到符合的工具",
+    selfCheck: "自檢",
+    emptyInstalled: "尚未安裝任何 MCP",
+    builtin: "Claude 內建擴充功能(無法移除)",
+    builtinEmpty: "此設定檔沒有擴充功能",
     name: "名稱",
-    mcpUrl: "MCP 網址",
-    dupName: "已有相同名稱，請改用其他名稱",
-    badUrl: "請輸入 https:// 開頭的網址",
+    namePh: "例如 OPS",
+    urlLabel: "網址 (HTTPS)",
     cancel: "取消",
-    install: "安裝",
-    save: "儲存",
-    editTitle: (n) => "修改 " + n,
-    chipUrl: "網址",
-    chipLocal: "本機程式",
-    edit: "修改",
-    del: "刪除",
-    emptyMine: "尚未安裝任何 MCP",
-    emptyExt: "此設定檔沒有擴充功能",
-    chipDir: "擴充目錄",
-    installed: (n) => "已安裝 " + n + "，重新啟動 Claude 後生效",
-    saved: (n) => "已儲存 " + n + "，重新啟動 Claude 後生效",
-    deleted: (n) => "已刪除 " + n + "，重新啟動 Claude 後生效",
-    confirmDelete: (n) => "確定刪除 " + n + "？",
-    confirmRestart: "即將重新啟動 Claude，進行中的對話將中斷",
-    restart: "重新啟動",
-    restarted: "已重新啟動 Claude",
+    close: "關閉",
+    addTitle: "新增 MCP",
+    addBtn: "新增",
+    editTitle: "編輯 MCP",
+    saveBtn: "儲存變更",
+    errName: "請輸入名稱",
+    errDup: "此名稱已存在",
+    errHttps: "僅支援 https://",
+    errUrl: "請輸入正確網址",
+    restartClaude: "重新啟動 Claude",
+    restartText: "進行中對話將中斷，確定重啟？",
+    confirmRestart: "確定重啟",
+    removeTitle: (n) => "移除 " + n,
+    removeText: (n) => "Claude 將無法再使用 " + n + "，確定移除？",
+    confirmRemove: "確定移除",
+    installedN: (n) => "已安裝 " + n,
+    addedN: (n) => "已新增 " + n,
+    updatedN: (n) => "已更新 " + n,
+    removedN: (n) => "已移除 " + n,
+    applyHint: "重啟 Claude 後生效",
+    restarting: "正在重啟 Claude",
+    pleaseWait: "請稍候",
+    restarted: "Claude 已重新啟動",
+    applied: "變更已套用",
+    restartManual: "Claude 未自動開啟，請手動開啟",
     errorGeneric: "操作失敗，請再試一次",
     errorBadConfig: "Claude 設定檔無法讀取，未做任何修改",
-    restartManual: "Claude 未自動開啟，請手動開啟",
-    selfCheck: "自檢",
-    checking: "檢查中…",
-    checkTitle: "自檢結果",
-    checkOk: "正常",
-    checkBad: "有問題",
-    update: "版本更新",
-    updating: "更新中…",
-    updated: (n) => "已更新至 v" + n + "，重新啟動 Claude 後生效",
+    needsSignIn: "需要登入",
+    problem: "有問題",
+    ok: "正常",
+    signInHint: "首次使用需瀏覽器登入",
+    problemHint: "連線異常，請檢查設定",
+    checking: "檢查中",
+    selfChecking: "自檢中",
+    nOk: (n) => n + " 正常",
+    nSignIn: (n) => n + " 需要登入",
+    nProblem: (n) => n + " 有問題",
+    zeroItems: "0 項",
+    checkDone: "自檢完成",
+    install: "安裝",
+    installing: "安裝中",
+    installedTag: "已安裝",
+    remove: "移除",
+    edit: "編輯",
+    openSite: (n) => "前往 " + n + " 網站",
+    srcRecommended: "營運推薦",
+    srcCustom: "自訂",
+    srcLocal: "本機程式",
+    updateTo: (v) => "更新至 v" + v,
+    updating: "更新中...",
+    upToDate: "已是最新",
+    updatedTo: (v) => "已更新至 v" + v,
   },
 };
 const LANG = /^zh/i.test(navigator.language || "") ? "zh" : "en";
@@ -324,17 +1856,54 @@ const T = (k, ...a) => {
 document.documentElement.lang = LANG === "zh" ? "zh-Hant" : "en";
 document.title = T("title");
 document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = T(el.dataset.i18n); });
+document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = T(el.dataset.i18nPh); });
+document.querySelectorAll("[data-i18n-aria]").forEach((el) => { el.setAttribute("aria-label", T(el.dataset.i18nAria)); });
+
+const ICONS = {
+  external: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7.5 8.5M12 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5"/></svg>',
+  chart: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h14"/><path d="M5 15V9"/><path d="M10 15V5"/><path d="M15 15v-4"/></svg>',
+  trend: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l4-4 3.5 3L17 5"/><path d="M13 5h4v4"/></svg>',
+  check: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h7l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M7.5 11.5l2 2 3.5-4"/></svg>',
+  search: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/><path d="M7 9h4M9 7v4"/></svg>',
+  DeepWiki: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.5A2.5 2.5 0 0 1 6 4h4v12H6a2.5 2.5 0 0 0-2.5 1.5V5.5z"/><path d="M16.5 5.5A2.5 2.5 0 0 0 14 4h-4v12h4a2.5 2.5 0 0 1 2.5 1.5V5.5z"/></svg>',
+  Notion: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="12" height="13" rx="1.8"/><path d="M7.5 13V7l5 6V7"/></svg>',
+  GitHub: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5.5" r="2"/><circle cx="14" cy="5.5" r="2"/><circle cx="6" cy="14.5" r="2"/><path d="M6 7.5v5M14 7.5a4 4 0 0 1-4 4H6"/></svg>',
+  Linear: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6.5"/><path d="M5.5 12.5l7-7M7.5 15l7.5-7.5"/></svg>',
+  Figma: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="4" height="4.5" rx="2"/><rect x="10" y="3" width="4" height="4.5" rx="2"/><rect x="6" y="7.5" width="4" height="4.5" rx="2"/><circle cx="12" cy="9.75" r="2.25"/><path d="M8 12h2v2.5a2 2 0 1 1-2-2.5z"/></svg>',
+  Sentry: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L17 15.5H3L10 3.5z"/><path d="M10 8.5v3.5M10 14h.01"/></svg>',
+  custom: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12l4-4"/><path d="M6.5 9.5L4.8 11.2a2.8 2.8 0 0 0 4 4l1.7-1.7"/><path d="M13.5 10.5l1.7-1.7a2.8 2.8 0 0 0-4-4L9.5 6.5"/></svg>',
+  edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 2.5l2 2-7.5 7.5H4v-2l7.5-7.5z"/></svg>',
+};
+
+// Public servers anyone can add. The recommended list comes from the program (/api/catalog).
+const PUBLIC_CATALOG = [
+  { id: "DeepWiki", name: "DeepWiki", docs: "https://docs.devin.ai/work-with-devin/deepwiki-mcp", publisher: "Cognition", url: "https://mcp.deepwiki.com/mcp", desc: { zh: "GitHub 專案文件問答", en: "Q&A on GitHub project docs" } },
+  { id: "Notion", name: "Notion", docs: "https://developers.notion.com/docs/mcp", publisher: "Notion", url: "https://mcp.notion.com/mcp", desc: { zh: "頁面與資料庫讀寫", en: "Read and write pages and databases" } },
+  { id: "GitHub", name: "GitHub", docs: "https://github.com/github/github-mcp-server", publisher: "GitHub", url: "https://api.githubcopilot.com/mcp/", desc: { zh: "程式庫、Issue 與 PR", en: "Repositories, issues and PRs" } },
+  { id: "Linear", name: "Linear", docs: "https://linear.app/docs/mcp", publisher: "Linear", url: "https://mcp.linear.app/mcp", desc: { zh: "專案任務管理", en: "Project task management" } },
+  { id: "Figma", name: "Figma", docs: "https://developers.figma.com/docs/figma-mcp-server/", publisher: "Figma", url: "https://mcp.figma.com/mcp", desc: { zh: "設計稿讀取", en: "Read design files" } },
+  { id: "Sentry", name: "Sentry", docs: "https://docs.sentry.io/product/sentry-mcp/", publisher: "Sentry", url: "https://mcp.sentry.dev/mcp", desc: { zh: "錯誤紀錄查詢", en: "Error log lookup" } },
+];
 
 const $ = (id) => document.getElementById(id);
 // The session token arrives in the address; keep it for reloads but take it out of the address bar.
 const TOKEN = new URLSearchParams(location.search).get("t") || sessionStorage.getItem("cmm-token") || "";
 if (TOKEN) sessionStorage.setItem("cmm-token", TOKEN);
 if (location.search) history.replaceState(null, "", location.pathname);
-let profiles = [];
-let profile = null;
-let editing = null;   // name being edited, or null when adding
-let freshName = null;
-let confirmAction = null;
+
+const state = {
+  view: "explore",
+  query: "",
+  profiles: [],
+  profile: null,
+  company: [],
+  installing: new Set(),
+  checks: {},          // profile -> { running, done, byName: { name: "ok" | "needs_signin" | "error" } }
+  modal: null,         // "add" | "edit" | "restart" | "remove"
+  editing: null,       // name of the entry being edited
+  removing: null,
+  lastTrigger: null,
+};
 
 async function api(method, path, body) {
   const r = await fetch(path, {
@@ -348,208 +1917,457 @@ async function api(method, path, body) {
   return data;
 }
 
-function current() { return profiles.find((p) => p.name === profile) || { entries: [], extensions: [] }; }
+const desc = (item) => (item.desc && (item.desc[LANG] || item.desc.en || item.desc.zh)) || "";
+const norm = (u) => String(u || "").trim().replace(/\/+$/, "").toLowerCase();
+function current() { return state.profiles.find((p) => p.name === state.profile) || { entries: [], extensions: [] }; }
+function entryFor(item) { return current().entries.find((e) => e.type === "url" && norm(e.source) === norm(item.url)); }
+function catalogFor(entry) {
+  if (entry.type !== "url") return null;
+  const c = state.company.find((i) => norm(i.url) === norm(entry.source));
+  if (c) return { item: c, group: "company" };
+  const p = PUBLIC_CATALOG.find((i) => norm(i.url) === norm(entry.source));
+  return p ? { item: p, group: "public" } : null;
+}
+function check() { return state.checks[state.profile] || { running: false, done: false, byName: {} }; }
+function statusOf(entry) { return entry.type === "url" ? check().byName[entry.name] || null : null; }
+const own = (k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(ICONS, k);
+function iconFor(item) { return own(item.icon) ? ICONS[item.icon] : own(item.id) ? ICONS[item.id] : ICONS.custom; }
 
-async function load() {
-  const data = await api("GET", "/api/state");
-  profiles = data.profiles || [];
-  const sel = $("profile");
-  const keep = profile;
+// Banner: "pending" offers the restart, "restarting" waits, "done" can be closed.
+function setBanner(type, title, hint) {
+  $("restartBanner").hidden = false;
+  $("restartBanner").classList.toggle("is-done", type === "done");
+  $("bannerTitle").textContent = title;
+  $("bannerHint").textContent = hint || "";
+  const rb = $("restartBtn");
+  rb.hidden = type === "done";
+  rb.disabled = type === "restarting";
+  if (type === "restarting") rb.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
+  if (type === "restarting") rb.lastChild.textContent = T("restarting");
+  else rb.textContent = T("restartClaude");
+  $("dismissBannerBtn").hidden = type !== "done";
+}
+function showError(err) {
+  setBanner("done", err && err.code === "invalid_json" ? T("errorBadConfig") : T("errorGeneric"), "");
+}
+
+function renderProfiles() {
+  const sel = $("profileSelect");
   sel.innerHTML = "";
-  profiles.forEach((p) => {
+  state.profiles.forEach((p) => {
     const o = document.createElement("option");
     // The sign-in email tells profiles apart; the folder name is shown when there is none,
     // and added when two profiles use the same email.
     const email = p.account && p.account.email;
-    const twice = email && profiles.filter((q) => q.account && q.account.email === email).length > 1;
+    const twice = email && state.profiles.filter((q) => q.account && q.account.email === email).length > 1;
     o.value = p.name; o.textContent = email ? (twice ? `${email} (${p.name})` : email) : p.name;
     sel.appendChild(o);
   });
-  profile = profiles.some((p) => p.name === keep) ? keep : (profiles[0] && profiles[0].name);
-  sel.value = profile || "";
-  render();
-  showProfileError();
+  sel.value = state.profile || "";
 }
 
-$("profile").addEventListener("change", (e) => { profile = e.target.value; $("banner").hidden = true; render(); showProfileError(); });
+function renderNav() {
+  const explore = state.view === "explore";
+  $("navExplore").setAttribute("aria-current", explore ? "page" : "false");
+  $("navInstalled").setAttribute("aria-current", explore ? "false" : "page");
+  $("viewExplore").hidden = !explore;
+  $("viewInstalled").hidden = explore;
+  const statuses = current().entries.map(statusOf).filter(Boolean);
+  const dot = $("navStatusDot");
+  dot.hidden = statuses.length === 0;
+  dot.className = "status-dot " + (statuses.includes("error") ? "danger" : statuses.includes("needs_signin") ? "warn" : "ok");
+}
 
-// A profile whose settings file cannot be read is shown as such, not as an empty list.
-function showProfileError() {
+function pill(status, label) {
+  const p = document.createElement("span");
+  const cls = status === "needs_signin" ? "warn" : status === "error" ? "danger" : "ok";
+  p.className = "pill pill-" + cls;
+  const d = document.createElement("span"); d.className = "status-dot " + cls; d.setAttribute("aria-hidden", "true");
+  p.append(d, document.createTextNode(label || (status === "needs_signin" ? T("needsSignIn") : status === "error" ? T("problem") : T("ok"))));
+  return p;
+}
+function spinnerPill(text) {
+  const p = document.createElement("span"); p.className = "pill pill-muted";
+  p.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
+  p.lastChild.textContent = text;
+  return p;
+}
+function docsLink(item) {
+  const a = document.createElement("a");
+  a.className = "btn btn-sm btn-icon btn-ghost-link";
+  a.href = item.docs; a.target = "_blank"; a.rel = "noopener";
+  a.title = T("openSite", item.name); a.setAttribute("aria-label", T("openSite", item.name));
+  a.innerHTML = ICONS.external;
+  return a;
+}
+function installControl(item, primary) {
+  if (state.installing.has(item.id)) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-sm"; b.disabled = true;
+    b.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
+    b.lastChild.textContent = T("installing");
+    return b;
+  }
+  const existing = entryFor(item);
+  if (existing) {
+    const wrap = document.createElement("span"); wrap.className = "installed-ctl";
+    const t = document.createElement("span"); t.className = "installed-text"; t.textContent = T("installedTag");
+    const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-sm btn-remove";
+    del.textContent = T("remove"); del.setAttribute("aria-label", T("removeTitle", existing.name));
+    del.addEventListener("click", (e) => askRemove(existing.name, e.currentTarget));
+    wrap.append(t, del);
+    return wrap;
+  }
+  const b = document.createElement("button"); b.type = "button";
+  b.className = primary ? "btn btn-primary btn-sm" : "btn btn-sm";
+  b.textContent = T("install");
+  b.addEventListener("click", () => install(item));
+  return b;
+}
+function matches(item) {
+  const q = state.query.trim().toLowerCase();
+  if (!q) return true;
+  return [item.name, desc(item), item.publisher || ""].join(" ").toLowerCase().includes(q);
+}
+
+function renderExplore() {
+  $("searchClearBtn").hidden = state.query.length === 0;
+  const co = state.company.filter(matches);
+  const pub = PUBLIC_CATALOG.filter(matches);
+  $("companySection").hidden = co.length === 0;
+  $("publicSection").hidden = pub.length === 0;
+  $("exploreEmpty").hidden = co.length > 0 || pub.length > 0;
+
+  const grid = $("companyGrid"); grid.innerHTML = "";
+  co.forEach((item) => {
+    const existing = entryFor(item);
+    const status = existing ? statusOf(existing) : null;
+    const tile = document.createElement("article"); tile.className = "co-tile";
+    if (existing) tile.classList.add(status === "needs_signin" || status === "error" ? "needs-attention" : "is-installed");
+    const mark = document.createElement("div"); mark.className = "tool-mark"; mark.setAttribute("aria-hidden", "true"); mark.innerHTML = iconFor(item);
+    const row = document.createElement("div"); row.className = "co-title-row";
+    const nm = document.createElement("span"); nm.className = "tool-name"; nm.textContent = item.name; nm.title = item.name;
+    row.appendChild(nm);
+    if (status === "needs_signin" || status === "error") {
+      const p = pill(status); p.title = status === "needs_signin" ? T("signInHint") : T("problemHint"); row.appendChild(p);
+    }
+    const dsc = document.createElement("p"); dsc.className = "tool-desc"; dsc.textContent = desc(item); dsc.title = desc(item);
+    const act = document.createElement("div"); act.className = "tile-action";
+    if (item.docs) act.appendChild(docsLink(item));
+    act.appendChild(installControl(item, true));
+    tile.append(mark, row, act, dsc);
+    grid.appendChild(tile);
+  });
+
+  const list = $("publicList"); list.innerHTML = "";
+  pub.forEach((item) => {
+    const existing = entryFor(item);
+    const status = existing ? statusOf(existing) : null;
+    const li = document.createElement("li"); li.className = "pub-row";
+    const mark = document.createElement("div"); mark.className = "tool-mark pub"; mark.setAttribute("aria-hidden", "true"); mark.innerHTML = iconFor(item);
+    const ident = document.createElement("div"); ident.className = "pub-ident";
+    const nm = document.createElement("span"); nm.className = "tool-name"; nm.textContent = item.name;
+    ident.append(nm);
+    const dsc = document.createElement("p"); dsc.className = "tool-desc"; dsc.textContent = desc(item);
+    const act = document.createElement("div"); act.className = "pub-action";
+    if (item.docs) act.appendChild(docsLink(item));
+    if (status === "needs_signin" || status === "error") act.appendChild(pill(status));
+    act.appendChild(installControl(item, false));
+    li.append(mark, ident, dsc, act);
+    list.appendChild(li);
+  });
+}
+
+function renderInstalled() {
+  const entries = current().entries;
+  const c = check();
+  const sum = $("healthSummary"); sum.innerHTML = "";
+  if (c.running) {
+    sum.appendChild(spinnerPill(T("selfChecking")));
+  } else {
+    const st = entries.map(statusOf).filter(Boolean);
+    const count = (s) => st.filter((x) => x === s).length;
+    const add = (cls, text) => { const p = document.createElement("span"); p.className = "pill pill-" + cls; p.textContent = text; sum.appendChild(p); };
+    if (count("ok")) add("ok", T("nOk", count("ok")));
+    if (count("needs_signin")) add("warn", T("nSignIn", count("needs_signin")));
+    if (count("error")) add("danger", T("nProblem", count("error")));
+    if (!entries.length) add("muted", T("zeroItems"));
+    else if (c.done) { const h = document.createElement("span"); h.className = "inline-hint"; h.textContent = T("checkDone"); sum.appendChild(h); }
+  }
+  $("installedPanel").hidden = entries.length === 0;
+  $("installedEmpty").hidden = entries.length > 0;
+
+  const ul = $("installedList"); ul.innerHTML = "";
+  entries.forEach((e) => {
+    const cat = catalogFor(e);
+    const isUrl = e.type === "url";
+    const li = document.createElement("li"); li.className = "inst-row";
+    const mark = document.createElement("div");
+    mark.className = cat && cat.group === "company" ? "tool-mark" : "tool-mark pub";
+    mark.setAttribute("aria-hidden", "true");
+    mark.innerHTML = cat ? iconFor(cat.item) : ICONS.custom;
+    const main = document.createElement("div"); main.className = "inst-main";
+    const head = document.createElement("div"); head.className = "inst-head";
+    const nm = document.createElement("span"); nm.className = "tool-name"; nm.textContent = e.name;
+    const src = document.createElement("span"); src.className = "pub-publisher";
+    src.textContent = !isUrl ? T("srcLocal") : cat ? (cat.group === "company" ? T("srcRecommended") : cat.item.publisher) : T("srcCustom");
+    head.append(nm, src);
+    const sub = document.createElement("div"); sub.className = "inst-sub";
+    const s = document.createElement("span");
+    if (cat) s.textContent = desc(cat.item);
+    else if (isUrl) { s.className = "version-text"; try { s.textContent = new URL(e.source).host; } catch { s.textContent = e.source || ""; } }
+    sub.appendChild(s);
+    main.append(head, sub);
+
+    const cell = document.createElement("div"); cell.className = "inst-status-cell";
+    const status = statusOf(e);
+    if (isUrl && c.running) cell.appendChild(spinnerPill(T("checking")));
+    else if (status) {
+      cell.appendChild(pill(status));
+      if (status !== "ok") {
+        const h = document.createElement("span"); h.className = "inline-hint";
+        h.textContent = status === "needs_signin" ? T("signInHint") : T("problemHint");
+        cell.appendChild(h);
+      }
+    }
+
+    const acts = document.createElement("div"); acts.className = "inst-actions";
+    if (isUrl) {
+      const ed = document.createElement("button"); ed.type = "button"; ed.className = "btn btn-sm";
+      ed.innerHTML = ICONS.edit + "<span></span>"; ed.lastChild.textContent = T("edit");
+      ed.addEventListener("click", (ev) => openForm("edit", e, ev.currentTarget));
+      acts.appendChild(ed);
+    }
+    const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-sm btn-remove";
+    del.textContent = T("remove"); del.setAttribute("aria-label", T("removeTitle", e.name));
+    del.addEventListener("click", (ev) => askRemove(e.name, ev.currentTarget));
+    acts.appendChild(del);
+    li.append(mark, main, cell, acts);
+    ul.appendChild(li);
+  });
+
+  const ext = current().extensions;
+  $("builtinCount").textContent = String(ext.length);
+  $("builtinEmpty").hidden = ext.length > 0;
+  const bl = $("builtinList"); bl.innerHTML = ""; bl.hidden = ext.length === 0;
+  ext.forEach((n) => {
+    const li = document.createElement("li"); li.className = "pub-row";
+    const mark = document.createElement("div"); mark.className = "tool-mark pub"; mark.setAttribute("aria-hidden", "true"); mark.innerHTML = ICONS.custom;
+    const ident = document.createElement("div"); ident.className = "pub-ident";
+    const nm = document.createElement("span"); nm.className = "tool-name"; nm.textContent = n;
+    ident.append(nm); li.append(mark, ident); bl.appendChild(li);
+  });
+  $("viewCheckBtn").disabled = c.running;
+}
+
+function renderAll() { renderNav(); renderExplore(); renderInstalled(); }
+
+async function load() {
+  const data = await api("GET", "/api/state");
+  state.profiles = data.profiles || [];
+  if (!state.profiles.some((p) => p.name === state.profile)) state.profile = state.profiles[0] && state.profiles[0].name;
+  renderProfiles();
+  renderAll();
   if (current().error) showError({ code: current().error === "invalid_json" ? "invalid_json" : "" });
 }
 
-function render() {
-  const d = current();
-  $("mineCount").textContent = d.entries.length;
-  $("extCount").textContent = d.extensions.length;
-  const ml = $("mineList"); ml.innerHTML = "";
-  if (!d.entries.length) {
-    const li = document.createElement("li"); li.className = "empty"; li.textContent = T("emptyMine"); ml.appendChild(li);
+// Self-check probes each installed URL on the program's side; the page starts it and asks until the
+// result is in, so the rest of the page keeps working meanwhile.
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function runSelfCheck(p = state.profile) {
+  if (!p || (state.checks[p] && state.checks[p].running)) return;
+  state.checks[p] = { running: true, done: false, byName: (state.checks[p] || {}).byName || {} };
+  renderAll();
+  const q = "/api/selfcheck?profile=" + encodeURIComponent(p);
+  try {
+    let d = await api("GET", q + "&start=1");
+    while (d.running) { await sleep(1000); d = await api("GET", q); }
+    const byName = {};
+    const list = d.checks || [];
+    // The first checks are the program itself and the settings file: if either fails, no server works.
+    const broken = list.some((c) => !c.ok && (c.name === "installed program" || c.name === "config this Claude reads"));
+    list.forEach((c) => { byName[c.name] = broken ? "error" : c.state || (c.ok ? "ok" : "error"); });
+    const prof = state.profiles.find((x) => x.name === p) || { entries: [] };
+    if (broken) prof.entries.forEach((e) => { if (e.type === "url") byName[e.name] = "error"; });
+    state.checks[p] = { running: false, done: true, byName };
+  } catch {
+    state.checks[p] = { running: false, done: false, byName: {} };
   }
-  d.entries.forEach((s) => {
-    const isUrl = s.type === "url";
-    const li = document.createElement("li");
-    li.className = "row" + (s.name === freshName ? " fresh" : "");
-    const name = document.createElement("span"); name.className = "name"; name.textContent = s.name;
-    const chip = document.createElement("span"); chip.className = "chip " + (isUrl ? "url" : "local");
-    chip.textContent = isUrl ? T("chipUrl") : T("chipLocal");
-    const src = document.createElement("span"); src.className = "src mono";
-    if (isUrl) { src.textContent = s.source; src.title = s.source; }
-    const acts = document.createElement("span"); acts.className = "acts";
-    if (isUrl) {
-      const b = document.createElement("button"); b.className = "small"; b.type = "button";
-      b.textContent = T("edit"); b.addEventListener("click", () => openForm(s)); acts.appendChild(b);
+  renderAll();
+}
+
+async function install(item) {
+  if (state.installing.has(item.id) || entryFor(item)) return;
+  const p = state.profile;
+  state.installing.add(item.id);
+  renderExplore();
+  try {
+    // A server of the same name may already be there with another address: add a number to the name.
+    let r = null;
+    for (let i = 1; i <= 5 && !r; i++) {
+      const name = i === 1 ? item.name : item.name + "-" + i;
+      try {
+        r = await api("POST", "/api/entries", { profile: p, name, url: item.url });
+      } catch (err) {
+        if (err.code !== "duplicate_name" || i === 5) throw err;
+      }
     }
-    const del = document.createElement("button"); del.className = "small danger"; del.type = "button";
-    del.textContent = T("del"); del.addEventListener("click", () => askDelete(s.name)); acts.appendChild(del);
-    li.append(name, chip, src, acts);
-    ml.appendChild(li);
-  });
-  const el = $("extList"); el.innerHTML = "";
-  if (!d.extensions.length) {
-    const li = document.createElement("li"); li.className = "empty"; li.textContent = T("emptyExt"); el.appendChild(li);
+    if (state.profile === p) setBanner("pending", T("installedN", r.name || item.name), T("applyHint"));
+    await load();
+    runSelfCheck(p);
+  } catch (err) {
+    if (state.profile === p) showError(err);
+  } finally {
+    state.installing.delete(item.id);
+    renderExplore();
   }
-  d.extensions.forEach((n) => {
-    const li = document.createElement("li"); li.className = "row ext";
-    const name = document.createElement("span"); name.className = "name"; name.textContent = n;
-    const chip = document.createElement("span"); chip.className = "chip dir"; chip.textContent = T("chipDir");
-    li.append(name, chip);
-    el.appendChild(li);
-  });
-  freshName = null;
 }
 
-function openForm(s) {
-  editing = s ? s.name : null;
-  $("formTitle").textContent = s ? T("editTitle", s.name) : T("addMcp");
-  $("fName").value = s ? s.name : "";
-  $("fSource").value = s ? s.source : "";
-  $("formSubmit").textContent = s ? T("save") : T("install");
-  $("fSourceErr").hidden = true; $("fNameErr").hidden = true;
-  $("formOverlay").hidden = false;
-  $("fName").focus();
+function clearFormErrors() {
+  ["mcpNameError", "mcpUrlError"].forEach((id) => { $(id).textContent = ""; });
+  ["mcpNameInput", "mcpUrlInput"].forEach((id) => $(id).removeAttribute("aria-invalid"));
 }
-function closeForm() { $("formOverlay").hidden = true; }
-
-$("form").addEventListener("submit", async (e) => {
+function openForm(mode, entry, trigger) {
+  state.modal = mode;
+  state.editing = entry ? entry.name : null;
+  state.lastTrigger = trigger || document.activeElement;
+  clearFormErrors();
+  $("mcpDialogTitle").textContent = mode === "add" ? T("addTitle") : T("editTitle");
+  $("mcpSubmitBtn").textContent = mode === "add" ? T("addBtn") : T("saveBtn");
+  $("mcpNameInput").value = entry ? entry.name : "";
+  $("mcpUrlInput").value = entry ? entry.source || "" : "";
+  $("mcpDialogBackdrop").hidden = false;
+  $("mcpNameInput").focus();
+}
+function closeModals() {
+  if (!state.modal) return;
+  ["mcpDialogBackdrop", "restartDialogBackdrop", "removeDialogBackdrop"].forEach((id) => { $(id).hidden = true; });
+  state.modal = null;
+  state.editing = null;
+  if (state.lastTrigger && typeof state.lastTrigger.focus === "function") state.lastTrigger.focus();
+  state.lastTrigger = null;
+}
+function urlError(raw) {
+  if (!raw.startsWith("https://")) return T("errHttps");
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || !u.hostname.includes(".")) return T("errUrl");
+  } catch { return T("errUrl"); }
+  return "";
+}
+$("mcpForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const list = current().entries;
-  const src = $("fSource").value.trim();
-  const urlOk = /^https:\/\/[^\s/]+\.[^\s]+/.test(src);
-  $("fSourceErr").hidden = urlOk;
-  const typed = $("fName").value.trim();
-  const dup = typed !== "" && list.some((s) => s.name === typed && s.name !== editing);
-  $("fNameErr").hidden = !dup;
-  if (!urlOk || dup) return;
-  $("formSubmit").disabled = true;
+  clearFormErrors();
+  const name = $("mcpNameInput").value.trim();
+  const url = $("mcpUrlInput").value.trim();
+  let valid = true;
+  const bad = (field, msg) => { $(field + "Error").textContent = msg; $(field + "Input").setAttribute("aria-invalid", "true"); valid = false; };
+  if (!name) bad("mcpName", T("errName"));
+  else if (current().entries.some((x) => x.name === name && x.name !== state.editing)) bad("mcpName", T("errDup"));
+  const ue = urlError(url);
+  if (ue) bad("mcpUrl", ue);
+  if (!valid) return;
+  $("mcpSubmitBtn").disabled = true;
   try {
     let r;
-    if (editing !== null) {
-      r = await api("PUT", "/api/entries", { profile, oldName: editing, name: typed, url: src });
-      showBanner(T("saved", r.name));
+    if (state.modal === "edit") {
+      r = await api("PUT", "/api/entries", { profile: state.profile, oldName: state.editing, name, url });
+      setBanner("pending", T("updatedN", r.name || name), T("applyHint"));
     } else {
-      r = await api("POST", "/api/entries", { profile, name: typed, url: src });
-      showBanner(T("installed", r.name));
+      r = await api("POST", "/api/entries", { profile: state.profile, name, url });
+      setBanner("pending", T("addedN", r.name || name), T("applyHint"));
+      state.view = "installed";
     }
-    freshName = r.name;
-    closeForm();
+    closeModals();
     await load();
-    runSelfCheck(); // show, right after installing, that the server is set up and reachable
+    runSelfCheck();
   } catch (err) {
-    if (err.code === "invalid_url") $("fSourceErr").hidden = false;
-    else if (err.code === "duplicate_name") $("fNameErr").hidden = false;
-    else { closeForm(); showError(err); }
+    if (err.code === "invalid_url") bad("mcpUrl", T("errUrl"));
+    else if (err.code === "duplicate_name") bad("mcpName", T("errDup"));
+    else { closeModals(); showError(err); }
   } finally {
-    $("formSubmit").disabled = false;
+    $("mcpSubmitBtn").disabled = false;
   }
 });
-$("formCancel").addEventListener("click", closeForm);
 
-function askConfirm(text, okLabel, fn) {
-  $("confirmText").textContent = text;
-  $("confirmOk").textContent = okLabel;
-  confirmAction = fn;
-  $("confirmOverlay").hidden = false;
-  $("confirmCancel").focus();
+function askRemove(name, trigger) {
+  state.modal = "remove";
+  state.removing = name;
+  state.lastTrigger = trigger || document.activeElement;
+  $("removeDialogTitle").textContent = T("removeTitle", name);
+  $("removeDialogText").textContent = T("removeText", name);
+  $("removeDialogBackdrop").hidden = false;
+  $("confirmRemoveBtn").focus();
 }
-$("confirmCancel").addEventListener("click", () => { $("confirmOverlay").hidden = true; });
-$("confirmOk").addEventListener("click", () => { $("confirmOverlay").hidden = true; if (confirmAction) confirmAction(); });
-
-function askDelete(n) {
-  askConfirm(T("confirmDelete", n), T("del"), async () => {
-    try {
-      await api("DELETE", "/api/entries", { profile, name: n });
-      showBanner(T("deleted", n));
-      await load();
-    } catch (err) { showError(err); }
-  });
-}
-
-function showBanner(t) {
-  $("bannerText").textContent = t;
-  $("restartBtn").hidden = false;
-  $("banner").hidden = false;
-}
-function showError(err) {
-  $("bannerText").textContent = err && err.code === "invalid_json" ? T("errorBadConfig") : T("errorGeneric");
-  $("restartBtn").hidden = true;
-  $("banner").hidden = false;
-}
-$("restartBtn").addEventListener("click", () => {
-  askConfirm(T("confirmRestart"), T("restart"), async () => {
-    $("restartBtn").disabled = true;
-    try {
-      const r = await api("POST", "/api/restart");
-      $("bannerText").textContent = r.reopened ? T("restarted") : T("restartManual");
-      $("restartBtn").hidden = true;
-    } catch (err) { showError(err); }
-    finally { $("restartBtn").disabled = false; }
-  });
-});
-$("addBtn").addEventListener("click", () => openForm());
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeForm(); $("confirmOverlay").hidden = true; }
-});
-
-// Self-check: confirm the program is installed, the config this Claude reads holds the entries, and
-// each remote server connects (or clearly needs a sign-in). Runs on demand and after an install.
-function renderChecks(checks) {
-  const ul = $("checkList"); ul.innerHTML = "";
-  $("checkCount").textContent = checks.filter((c) => c.ok).length + "/" + checks.length;
-  checks.forEach((c) => {
-    const li = document.createElement("li"); li.className = "row ext";
-    const name = document.createElement("span"); name.className = "name";
-    name.textContent = (c.ok ? "✓ " : "✗ ") + c.name + " — " + c.status;
-    const chip = document.createElement("span"); chip.className = "chip " + (c.ok ? "url" : "local");
-    chip.textContent = c.ok ? T("checkOk") : T("checkBad");
-    li.append(name, chip); ul.appendChild(li);
-  });
-}
-async function runSelfCheck() {
-  if (!profile) return;
-  $("checkPanel").hidden = false;
-  const ul = $("checkList"); ul.innerHTML = "";
-  const li = document.createElement("li"); li.className = "empty"; li.textContent = T("checking"); ul.appendChild(li);
-  $("checkCount").textContent = "";
+$("confirmRemoveBtn").addEventListener("click", async () => {
+  const name = state.removing;
+  closeModals();
   try {
-    const d = await api("GET", "/api/selfcheck?profile=" + encodeURIComponent(profile));
-    renderChecks(d.checks || []);
-  } catch (err) {
-    renderChecks([{ name: T("errorGeneric"), ok: false, status: "" }]);
-  }
+    await api("DELETE", "/api/entries", { profile: state.profile, name });
+    setBanner("pending", T("removedN", name), T("applyHint"));
+    await load();
+  } catch (err) { showError(err); }
+});
+
+$("restartBtn").addEventListener("click", (e) => {
+  state.modal = "restart";
+  state.lastTrigger = e.currentTarget;
+  $("restartDialogBackdrop").hidden = false;
+  $("confirmRestartBtn").focus();
+});
+$("confirmRestartBtn").addEventListener("click", async () => {
+  closeModals();
+  setBanner("restarting", T("restarting"), T("pleaseWait"));
+  try {
+    const r = await api("POST", "/api/restart");
+    if (r.reopened) setBanner("done", T("restarted"), T("applied"));
+    else setBanner("done", T("restartManual"), "");
+  } catch (err) { showError(err); }
+});
+$("dismissBannerBtn").addEventListener("click", () => { $("restartBanner").hidden = true; });
+
+$("navExplore").addEventListener("click", () => { state.view = "explore"; renderAll(); });
+$("navInstalled").addEventListener("click", () => { state.view = "installed"; renderAll(); });
+$("goExploreBtn").addEventListener("click", () => { state.view = "explore"; renderAll(); });
+$("profileSelect").addEventListener("change", (e) => {
+  state.profile = e.target.value;
+  $("restartBanner").hidden = true;
+  renderAll();
+  if (current().error) showError({ code: current().error === "invalid_json" ? "invalid_json" : "" });
+  if (!state.checks[state.profile]) runSelfCheck();
+});
+$("searchInput").addEventListener("input", (e) => { state.query = e.target.value; renderExplore(); });
+$("searchClearBtn").addEventListener("click", () => {
+  state.query = ""; $("searchInput").value = ""; $("searchInput").focus(); renderExplore();
+});
+$("viewCheckBtn").addEventListener("click", runSelfCheck);
+["listCustomBtn", "emptyCustomBtn"].forEach((id) => $(id).addEventListener("click", (e) => openForm("add", null, e.currentTarget)));
+document.querySelectorAll("[data-close-modal]").forEach((b) => b.addEventListener("click", closeModals));
+["mcpDialogBackdrop", "restartDialogBackdrop", "removeDialogBackdrop"].forEach((id) => {
+  $(id).addEventListener("click", (e) => { if (e.target === $(id)) closeModals(); });
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.modal) { e.preventDefault(); closeModals(); } });
+
+// Recommended servers: the program fetches the list when it starts; ask until that answer is in.
+async function loadCatalog() {
+  try {
+    const d = await api("GET", "/api/catalog");
+    state.company = d.items || [];
+    renderAll();
+    if (!d.checked) setTimeout(loadCatalog, 1000);
+  } catch { /* the page works without recommendations */ }
 }
-$("checkBtn").addEventListener("click", runSelfCheck);
 
 // Version line and update button. The program looks up the latest release when it starts; the page
 // asks until that answer is in, and installs only when the button is pressed.
 function renderVersion(v) {
-  $("verText").textContent = v.current ? " · v" + v.current : "";
-  const b = $("updateBtn");
-  if (v.updating) {
-    b.hidden = false; b.disabled = true; b.textContent = T("updating");
-  } else {
-    b.disabled = false; b.textContent = T("update"); b.hidden = !v.updateAvailable;
-  }
+  document.querySelectorAll("[data-version]").forEach((el) => { el.textContent = v.current ? "v" + v.current : ""; });
+  document.querySelectorAll("[data-update-btn]").forEach((b) => {
+    b.hidden = !v.checked && !v.updating;
+    b.classList.toggle("latest", !v.updateAvailable && !v.updating);
+    if (v.updating) { b.disabled = true; b.textContent = T("updating"); }
+    else if (v.updateAvailable) { b.disabled = false; b.textContent = T("updateTo", String(v.latest || "").replace(/^v/, "")); }
+    else { b.disabled = true; b.textContent = T("upToDate"); }
+  });
 }
 async function loadVersion() {
   try {
@@ -565,25 +2383,27 @@ async function waitForUpdate() {
   renderVersion(v);
   if (v.updating) { setTimeout(waitForUpdate, 1000); return; }
   const r = v.result || "";
-  if (r.startsWith("updated:")) showBanner(T("updated", r.slice("updated:".length).trim()));
+  if (r.startsWith("updated:")) setBanner("pending", T("updatedTo", r.slice("updated:".length).trim().replace(/^v/, "")), T("applyHint"));
   else if (r === "locked") setTimeout(loadVersion, 10000); // Claude's daily update is installing it
   else if (r !== "up_to_date") showError({});
 }
-$("updateBtn").addEventListener("click", async () => {
-  $("updateBtn").disabled = true;
+document.querySelectorAll("[data-update-btn]").forEach((b) => b.addEventListener("click", async () => {
+  b.disabled = true;
   try {
     renderVersion(await api("POST", "/api/update"));
     waitForUpdate();
-  } catch (err) { $("updateBtn").disabled = false; showError(err); }
-});
-loadVersion();
+  } catch (err) { b.disabled = false; showError(err); }
+}));
 
 // Keeps the local program running while this page is open.
 const beat = () => fetch("/api/heartbeat", { method: "POST", headers: { "x-cmm-token": TOKEN } }).catch(() => {});
 beat();
 setInterval(beat, 5000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
-load().catch(showError);
+
+loadVersion();
+loadCatalog();
+load().then(runSelfCheck).catch(showError);
 </script>
 </body>
 </html>

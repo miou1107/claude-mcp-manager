@@ -5,7 +5,7 @@
 | `src/main.js` | Entry point: manager page (no arguments) or `bridge <url>` |
 | `src/manager.js` | Manager mode: self-install, local server, browser, idle exit, update check |
 | `src/server.js` | HTTP server and API behind the page (token and Host checks) |
-| `src/ui/index.html` | The manager page (approved prototype layout, English and Chinese strings) |
+| `src/ui/index.html` | The manager page (approved marketplace prototype layout, English and Chinese strings) |
 | `src/generated/ui.js` | Page embedded as a module (built by `scripts/embed-ui.mjs`, not committed) |
 | `src/account.js` | Sign-in email of a Claude profile, read from its Local Storage |
 | `src/leveldb.js` | Read-only LevelDB reader (log and snappy-compressed table files) |
@@ -31,7 +31,8 @@
 | `assets/AppIcon.icns`, `assets/icon.ico` | Generated app icons for macOS and Windows |
 | `scripts/privacy-scan.mjs` | Blocks pushes that contain personal or company details |
 | `.githooks/pre-push` | Runs the privacy scan before every push |
-| `docs/prototype/index.html` | Approved screen prototype (fake sample data) |
+| `docs/prototype/index.html` | First approved screen prototype (fake sample data) |
+| `docs/prototype/marketplace.html` | Approved marketplace prototype the page follows (example sample data) |
 | `docs/index.html`, `docs/zh-tw/index.html` | GitHub Pages homepage, English and Traditional Chinese |
 | `docs/assets/` | Homepage logo and screenshots (fake sample data) |
 | `docs/.nojekyll` | Tells GitHub Pages to serve the folder as plain files |
@@ -53,6 +54,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; backups |
 | `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows |
 | `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE) |
+| `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) |
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
 | `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback |
 | `rust/claude_app.rs` | Quit and reopen Claude Desktop |
