@@ -4,3 +4,4 @@
 - [x] 1.2 Bridge records marked parameters from `tools/list` and fills them on `tools/call`
 - [x] 1.3 End-to-end test against the built binary with a fake server that marks a parameter
 - [x] 1.4 README, FILELIST, CHANGELOG
+- [x] 1.5 Review fixes: allowed folders after following links, no network paths, 50 MB cap, tools/list pages, two parameters on one name

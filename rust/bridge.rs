@@ -40,7 +40,10 @@ struct Remote {
     // Tool name -> parameters the bridge fills with a local file (see localfile.rs). Learned from
     // the server's own tools/list responses.
     local_files: Mutex<HashMap<String, Vec<FileParam>>>,
+    // tools/list requests sent and not yet answered: request id -> whether it asked for a later page.
+    tool_lists: Mutex<HashMap<String, bool>>,
     home: PathBuf,
+    roots: Vec<PathBuf>,
 }
 
 impl Remote {
@@ -52,8 +55,17 @@ impl Remote {
         if let Some(pv) = v.get("result").and_then(|r| r.get("protocolVersion")).and_then(|p| p.as_str()) {
             *self.protocol.lock().unwrap() = Some(pv.to_string());
         }
-        if let Some(result) = v.get("result").filter(|r| r.get("tools").is_some()) {
-            *self.local_files.lock().unwrap() = localfile::scan_tools(result);
+        // Learn local-file parameters only from answers to our own tools/list requests. A first page
+        // replaces what we knew; a later page (sent with a cursor) adds to it.
+        let id = v.get("id").map(|i| i.to_string());
+        let later_page = id.and_then(|id| self.tool_lists.lock().unwrap().remove(&id));
+        if let (Some(later_page), Some(result)) = (later_page, v.get("result")) {
+            let found = localfile::scan_tools(result);
+            let mut known = self.local_files.lock().unwrap();
+            if !later_page {
+                known.clear();
+            }
+            known.extend(found);
         }
         let _ = self.out.send(v.to_string());
     }
@@ -252,6 +264,12 @@ impl Remote {
 
     // Routes one message from Claude depending on the connection state.
     fn forward(&self, msg: &Value) {
+        if msg.get("method").and_then(|m| m.as_str()) == Some("tools/list") {
+            if let Some(id) = msg.get("id") {
+                let later_page = msg.get("params").and_then(|p| p.get("cursor")).map(|c| !c.is_null()).unwrap_or(false);
+                self.tool_lists.lock().unwrap().insert(id.to_string(), later_page);
+            }
+        }
         // Remember the initialized notification so it can be replayed after a reconnect.
         if msg.get("method").and_then(|m| m.as_str()) == Some("notifications/initialized") {
             *self.initialized.lock().unwrap() = Some(msg.clone());
@@ -308,7 +326,7 @@ impl Remote {
         else {
             return Ok(None);
         };
-        localfile::attach(args, &params, &self.home)?;
+        localfile::attach(args, &params, &self.home, &self.roots)?;
         Ok(Some(out))
     }
 
@@ -503,7 +521,9 @@ pub fn run_bridge(url: &str, install_dir: &Path) {
         update_checked: AtomicBool::new(false),
         install_dir: install_dir.to_path_buf(),
         local_files: Mutex::new(HashMap::new()),
+        tool_lists: Mutex::new(HashMap::new()),
         home: crate::platform::home(),
+        roots: localfile::roots(&crate::platform::home()),
     };
 
     log("bridge", &format!("started for {}", host(url)));

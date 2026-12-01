@@ -4,8 +4,10 @@
 When a tool's input schema marks a string parameter with `"x-local-file": true`, the bridge SHALL,
 on each call of that tool, read the file the argument names and send
 `{name, mime_type, size, content_base64}` instead. A parameter named `<x>_path` SHALL be sent as `<x>`,
-and the path SHALL NOT be sent to the server. The bridge SHALL read only document and image files,
-nothing inside a hidden folder, and no file larger than `x-max-bytes` (default 20 MB). When it cannot
+and the path SHALL NOT be sent to the server. The bridge SHALL read only document and image files
+whose real location is inside Downloads, Desktop or Documents (or OneDrive's Desktop and Documents on
+Windows) and not in a hidden folder there, SHALL NOT look up network paths, and SHALL NOT read a file
+larger than `x-max-bytes` (default 20 MB, never above 50 MB). When it cannot
 send the file it SHALL answer Claude with a tool error and SHALL NOT call the server.
 
 #### Scenario: Bare file name
@@ -19,6 +21,15 @@ send the file it SHALL answer Claude with a tool error and SHALL NOT call the se
 #### Scenario: Refused file
 - **WHEN** the file is in a hidden folder, is not a document or image, or is over the limit
 - **THEN** Claude receives a tool error saying why and the server receives nothing
+
+#### Scenario: File outside the allowed folders
+- **WHEN** the argument names `~/.ssh/key.txt`, a file in the home folder itself, or a link in
+  Downloads that points outside the allowed folders
+- **THEN** Claude receives a tool error and the server receives nothing
+
+#### Scenario: Tools listed over several pages
+- **WHEN** the marked tool is on the first `tools/list` page and Claude then asks for the next page
+- **THEN** calls to the marked tool still have their file read in
 
 #### Scenario: Unmarked tool
 - **WHEN** Claude calls a tool with no marked parameters

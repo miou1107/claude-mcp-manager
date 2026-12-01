@@ -83,10 +83,16 @@ name keeps its name:
 
 - The value may be a full path, `~/...`, a path under the home folder, or a bare file name, which is
   looked up in Downloads, Desktop and Documents, in that order.
+- Because the server decides which parameters are marked, the bridge only reads files that, after
+  following links, are inside Downloads, Desktop or Documents (on Windows also OneDrive's Desktop and
+  Documents), and not in a hidden folder there. Network paths (`\\server\share`) are never looked up.
 - Only document and image files are read (Office, OpenDocument, PDF, CSV, text, Markdown, PNG, JPEG,
-  GIF, WebP, HEIC), never anything inside a hidden folder such as `.ssh`.
-- `x-max-bytes` is optional; the default limit is 20 MB.
+  GIF, WebP, HEIC).
+- `x-max-bytes` is optional; the default limit is 20 MB and no tool can raise it above 50 MB.
 - A missing, refused or oversized file is answered to Claude as a tool error and is not sent.
+- For server authors: do not list the marked parameter as `required`, and declare the parameter the
+  contents arrive in (`file` above) in the schema, or a server that validates arguments against its
+  own schema will reject or drop it. Two marked parameters must not map to the same name.
 
 An entry written by this tool looks like:
 

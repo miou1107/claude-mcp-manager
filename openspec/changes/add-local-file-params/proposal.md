@@ -16,8 +16,15 @@ installs.
   `{name, mime_type, size, content_base64}` in its place. A parameter named `<x>_path` is sent as
   `<x>`; the path is never sent.
 - A bare file name is looked up in Downloads, Desktop and Documents.
-- Only document and image types are read, nothing inside a hidden folder, and at most 20 MB unless
-  the tool sets `x-max-bytes`. Refusals are answered to Claude as a tool error and nothing is sent.
+- The server picks which parameters are marked, so reads are limited: only files that, after following
+  links, sit inside Downloads, Desktop or Documents (plus OneDrive's Desktop and Documents on Windows),
+  not in a hidden folder there, of a document or image type, at most 20 MB (`x-max-bytes` may raise it
+  to 50 MB). Network paths are never looked up, since on Windows that alone sends the user's
+  credentials. Refusals are answered to Claude as a tool error and nothing is sent.
+- Marked parameters are learned only from answers to the bridge's own `tools/list` requests; a later
+  page (requested with a cursor) adds to what the first page taught.
+- Not in this change: a per-server switch on the manager page that turns file reading on. It needs a
+  prototype and the owner's decision.
 
 ## Capabilities
 

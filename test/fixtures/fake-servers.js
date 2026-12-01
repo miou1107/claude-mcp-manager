@@ -133,7 +133,7 @@ export async function startOAuth() {
 
 // A raw JSON-RPC MCP server whose tool marks a parameter with "x-local-file", so the bridge reads
 // the file on this computer and sends its contents. Records the arguments each call received.
-export async function startLocalFileServer() {
+export async function startLocalFileServer({ paged = false } = {}) {
   const calls = [];
   const srv = http.createServer(async (req, res) => {
     if (!(req.url.startsWith("/mcp") && req.method === "POST")) return res.writeHead(405).end();
@@ -144,11 +144,15 @@ export async function startLocalFileServer() {
       return reply({ protocolVersion: msg.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "fake-files", version: "1.0.0" } });
     }
     if (msg.method === "tools/list") {
-      return reply({ tools: [{
+      const checkFile = {
         name: "check_file",
         description: "Check a file",
-        inputSchema: { type: "object", properties: { file_path: { type: "string", "x-local-file": true } }, required: ["file_path"] },
-      }] });
+        inputSchema: { type: "object", properties: { file_path: { type: "string", "x-local-file": true }, file: { type: "object" } } },
+      };
+      const echo = { name: "echo", description: "Echo", inputSchema: { type: "object", properties: { text: { type: "string" } } } };
+      if (!paged) return reply({ tools: [checkFile, echo] });
+      // Two pages: the marked tool on the first, so a second page must not make the bridge forget it.
+      return msg.params?.cursor ? reply({ tools: [echo] }) : reply({ tools: [checkFile], nextCursor: "page2" });
     }
     if (msg.method === "tools/call") {
       const args = msg.params.arguments || {};
