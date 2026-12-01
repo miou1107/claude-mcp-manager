@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Profile picker reads the email again**: newer Claude builds no longer keep the signed-in email in Local Storage (`ajs_user_traits`), so the picker had fallen back to showing a folder name. It now also reads the email from the profile's IndexedDB, where the current build stores the signed-in user, and shows that email again.
 - **Docs**: `RELEASING.md` — maintainer handoff for signing and publishing a release on the key machine.
 
 ## [0.1.2] - 2026-12-01
