@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::io::Read;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tiny_http::{Header, Method, Request, Response};
 
@@ -18,6 +18,56 @@ pub struct Ctx {
     pub exe: PathBuf,
     pub port: u16,
     pub last_beat: Arc<AtomicU64>,
+    pub update: Arc<Mutex<UpdateState>>,
+}
+
+// What the page knows about releases. The lookup and the install run on worker threads, so the
+// page keeps answering while GitHub is slow.
+#[derive(Default)]
+pub struct UpdateState {
+    pub latest: Option<String>,
+    pub checked: bool,
+    pub updating: bool,
+    pub result: Option<String>,
+}
+
+fn version_json(state: &UpdateState) -> Value {
+    let current = crate::updater::current_version(&platform::install_dir(), crate::version::VERSION);
+    let available = crate::updater::update_available(
+        &current,
+        state.latest.as_deref(),
+        crate::updater::asset_name().is_some(),
+    );
+    json!({
+        "current": current,
+        "latest": state.latest,
+        "checked": state.checked,
+        "updating": state.updating,
+        "updateAvailable": available && !state.updating,
+        "result": state.result,
+    })
+}
+
+// Starts an install of the latest release unless one is already running.
+fn start_update(update: &Arc<Mutex<UpdateState>>) -> Value {
+    {
+        let mut st = update.lock().unwrap();
+        if st.updating {
+            return version_json(&st);
+        }
+        st.updating = true;
+        st.result = None;
+    }
+    let shared = update.clone();
+    std::thread::spawn(move || {
+        let r = crate::updater::check_for_update(crate::version::VERSION);
+        crate::util::log("manager", &format!("update from page: {r}"));
+        let mut st = shared.lock().unwrap();
+        st.updating = false;
+        st.result = Some(r);
+    });
+    let st = update.lock().unwrap();
+    version_json(&st)
 }
 
 fn now_ms() -> u64 {
@@ -197,6 +247,11 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
             }
         }
         ("/api/restart", Method::Post) => json_resp(200, &claude_app::restart_claude()),
+        ("/api/version", Method::Get) => {
+            let st = ctx.update.lock().unwrap();
+            json_resp(200, &version_json(&st))
+        }
+        ("/api/update", Method::Post) => json_resp(200, &start_update(&ctx.update)),
         _ => json_resp(404, &json!({ "error": "not_found" })),
     };
     let _ = req.respond(resp);
