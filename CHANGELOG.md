@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Files on this computer for remote tools**: a remote server cannot read the user's files, so a tool can now mark a parameter with `"x-local-file": true`. When Claude calls that tool with a file name or path, the bridge reads the file and sends its name, type and contents instead; the path never reaches the server. A bare name such as `quote.xlsx` is found in Downloads, Desktop or Documents. Only document and image files up to 20 MB (or the tool's `x-max-bytes`) are read, and nothing in a hidden folder.
+
 ## [0.1.3] - 2026-12-01
 
 - **Version and update button**: the manager page shows the installed version under the title (for example `v0.1.1`). When a newer release is out, an Update button appears next to it; pressing it installs the release and the page offers to restart Claude. Opening the page no longer installs an update by itself; Claude's background updates once a day are unchanged.

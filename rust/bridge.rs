@@ -6,9 +6,11 @@
 // `connection_status`, whose description says why. Calling that tool retries; once it connects the
 // bridge switches to forwarding and tells Claude the tool list changed. This way Claude shows the
 // server with a clear reason instead of marking it "not installed" (issue #5).
+use crate::localfile::{self, FileParam};
 use crate::oauth::OAuth;
 use crate::util::log;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::io::{BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -35,6 +37,10 @@ struct Remote {
     initialized: Mutex<Option<Value>>,  // the initialized notification, replayed after reconnecting
     update_checked: AtomicBool,
     install_dir: PathBuf,
+    // Tool name -> parameters the bridge fills with a local file (see localfile.rs). Learned from
+    // the server's own tools/list responses.
+    local_files: Mutex<HashMap<String, Vec<FileParam>>>,
+    home: PathBuf,
 }
 
 impl Remote {
@@ -45,6 +51,9 @@ impl Remote {
     fn send_out(&self, v: &Value) {
         if let Some(pv) = v.get("result").and_then(|r| r.get("protocolVersion")).and_then(|p| p.as_str()) {
             *self.protocol.lock().unwrap() = Some(pv.to_string());
+        }
+        if let Some(result) = v.get("result").filter(|r| r.get("tools").is_some()) {
+            *self.local_files.lock().unwrap() = localfile::scan_tools(result);
         }
         let _ = self.out.send(v.to_string());
     }
@@ -260,7 +269,17 @@ impl Remote {
         };
         match phase {
             0 => self.first_message(msg),
-            1 => self.relay(msg),
+            1 => match self.with_local_files(msg) {
+                Ok(Some(filled)) => self.relay(&filled),
+                Ok(None) => self.relay(msg),
+                Err(e) => {
+                    log("bridge", &e);
+                    self.send(json!({
+                        "jsonrpc": "2.0", "id": msg.get("id").cloned(),
+                        "result": { "isError": true, "content": [ { "type": "text", "text": e } ] }
+                    }));
+                }
+            },
             _ => {
                 let reason = if let Conn::Down(r) = &*self.state.lock().unwrap() {
                     r.clone()
@@ -270,6 +289,27 @@ impl Remote {
                 self.handle_down(msg, reason);
             }
         }
+    }
+
+    // For a call to a tool with local-file parameters, returns a copy of the message with the files
+    // read in. None when the message needs no change.
+    fn with_local_files(&self, msg: &Value) -> Result<Option<Value>, String> {
+        if msg.get("method").and_then(|m| m.as_str()) != Some("tools/call") {
+            return Ok(None);
+        }
+        let Some(name) = msg.get("params").and_then(|p| p.get("name")).and_then(|n| n.as_str()) else {
+            return Ok(None);
+        };
+        let Some(params) = self.local_files.lock().unwrap().get(name).cloned() else {
+            return Ok(None);
+        };
+        let mut out = msg.clone();
+        let Some(args) = out.get_mut("params").and_then(|p| p.get_mut("arguments")).and_then(|a| a.as_object_mut())
+        else {
+            return Ok(None);
+        };
+        localfile::attach(args, &params, &self.home)?;
+        Ok(Some(out))
     }
 
     // The first message decides the connection. It is normally `initialize`.
@@ -462,6 +502,8 @@ pub fn run_bridge(url: &str, install_dir: &Path) {
         initialized: Mutex::new(None),
         update_checked: AtomicBool::new(false),
         install_dir: install_dir.to_path_buf(),
+        local_files: Mutex::new(HashMap::new()),
+        home: crate::platform::home(),
     };
 
     log("bridge", &format!("started for {}", host(url)));
