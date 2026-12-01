@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-01
+
 - **Version and update button**: the manager page shows the installed version under the title (for example `v0.1.1`). When a newer release is out, an Update button appears next to it; pressing it installs the release and the page offers to restart Claude. Opening the page no longer installs an update by itself; Claude's background updates once a day are unchanged.
 - **Repository**: `.gitignore` again ignores internal design notes, `node_modules/`, build output and logs (the Rust rewrite had cut it down to `target/` only, so the pre-push privacy scan blocked every push).
 - **Profile picker reads the email again**: newer Claude builds no longer keep the signed-in email in Local Storage (`ajs_user_traits`), so the picker had fallen back to showing a folder name. It now also reads the email from the profile's IndexedDB, where the current build stores the signed-in user, and shows that email again.
