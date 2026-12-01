@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { startStreamable, startSseOnly, startOAuth } from "./fixtures/fake-servers.js";
+import { startStreamable, startSseOnly, startOAuth, startLocalFileServer } from "./fixtures/fake-servers.js";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const MAIN = path.join(ROOT, "src", "main.js");
@@ -130,6 +130,60 @@ test("a sign-in still finishes and is saved after Claude stops waiting", async (
     await again.client.close();
     assert.equal(remote.stats.authorize, 1);
   } finally {
+    remote.close();
+  }
+});
+
+// Only the compiled program reads local files (the Node bridge is the old implementation).
+// HOME (USERPROFILE on Windows) points at a temp folder so the file sits in its Downloads.
+function homeWithDownload(name, text) {
+  const home = tmp();
+  fs.mkdirSync(path.join(home, "Downloads"));
+  fs.writeFileSync(path.join(home, "Downloads", name), text);
+  return { home, env: { HOME: home, USERPROFILE: home } };
+}
+
+test("reads a marked file parameter on this computer and sends its contents", { skip: !BIN }, async () => {
+  const remote = await startLocalFileServer();
+  const { home, env } = homeWithDownload("quote.xlsx", "hello");
+  const { client } = await viaBridge(remote.url, tmp(), env);
+  try {
+    await client.listTools();
+    const r = await client.callTool({ name: "check_file", arguments: { file_path: "quote.xlsx" } });
+    assert.equal(r.content[0].text, "got quote.xlsx hello");
+    assert.equal(remote.calls[0].file_path, undefined, "the path must not reach the server");
+    const missing = await client.callTool({ name: "check_file", arguments: { file_path: "nope.xlsx" } });
+    assert.equal(missing.isError, true);
+    assert.match(missing.content[0].text, /File not found/);
+    const drive = path.join(home, "Google Drive");
+    fs.mkdirSync(drive);
+    fs.writeFileSync(path.join(drive, "plan.pdf"), "elsewhere");
+    const other = await client.callTool({ name: "check_file", arguments: { file_path: path.join(drive, "plan.pdf") } });
+    assert.equal(other.content[0].text, "got plan.pdf elsewhere");
+    fs.mkdirSync(path.join(home, ".ssh"));
+    fs.writeFileSync(path.join(home, ".ssh", "notes.txt"), "secret");
+    const hidden = await client.callTool({ name: "check_file", arguments: { file_path: path.join(home, ".ssh", "notes.txt") } });
+    assert.equal(hidden.isError, true);
+    assert.equal(remote.calls.length, 2, "a refused file must not be sent");
+  } finally {
+    await client.close();
+    remote.close();
+  }
+});
+
+test("remembers marked parameters across tools/list pages", { skip: !BIN }, async () => {
+  const remote = await startLocalFileServer({ paged: true });
+  const { env } = homeWithDownload("quote.xlsx", "paged");
+  const { client } = await viaBridge(remote.url, tmp(), env);
+  try {
+    const first = await client.listTools();
+    assert.equal(first.nextCursor, "page2");
+    await client.listTools({ cursor: first.nextCursor });
+    const r = await client.callTool({ name: "check_file", arguments: { file_path: "quote.xlsx" } });
+    assert.equal(r.content[0].text, "got quote.xlsx paged");
+    assert.equal(remote.calls[0].file_path, undefined);
+  } finally {
+    await client.close();
     remote.close();
   }
 });

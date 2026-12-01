@@ -64,6 +64,37 @@ One executable, two modes:
   OAuth it registers a client, opens the browser, receives the code on a `127.0.0.1` callback and
   stores the tokens under the install folder (`auth/`, file mode 600).
 
+### Files on this computer
+
+A remote server cannot read files on the user's computer. A tool can ask the bridge to do it by
+marking a string parameter in its input schema:
+
+```json
+"file_path": { "type": "string", "x-local-file": true, "x-max-bytes": 20971520 }
+```
+
+When Claude calls that tool, the bridge reads the file and sends its contents in place of the path;
+the path itself never reaches the server. A parameter named `<x>_path` is sent as `<x>`, any other
+name keeps its name:
+
+```json
+"file": { "name": "quote.xlsx", "mime_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "size": 18342, "content_base64": "..." }
+```
+
+- The value may be a full path in any folder (a Google Drive or Dropbox folder, a project folder),
+  `~/...`, a path under the home folder, or a bare file name, which is looked up in Downloads, Desktop
+  and Documents, in that order.
+- Because the server decides which parameters are marked, the bridge never reads a file in a folder
+  whose name starts with a dot, such as `~/.ssh`, judged after following links, and never looks up a network path typed as
+  `\\server\share`.
+- Only document and image files are read (Office, OpenDocument, PDF, CSV, text, Markdown, PNG, JPEG,
+  GIF, WebP, HEIC).
+- `x-max-bytes` is optional; the default limit is 20 MB and no tool can raise it above 50 MB.
+- A missing, refused or oversized file is answered to Claude as a tool error and is not sent.
+- For server authors: do not list the marked parameter as `required`, and declare the parameter the
+  contents arrive in (`file` above) in the schema, or a server that validates arguments against its
+  own schema will reject or drop it. Two marked parameters must not map to the same name.
+
 An entry written by this tool looks like:
 
 ```json

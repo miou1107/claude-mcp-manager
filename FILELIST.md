@@ -21,7 +21,7 @@
 | `src/version.js` | Running version (baked in at build time) |
 | `src/util.js` | Logging to stderr, private file writes, opening the browser |
 | `test/*.test.js` | Tests (`npm test`) |
-| `test/fixtures/` | Fake remote MCP servers, fake OAuth server, fake browser, LevelDB file writer |
+| `test/fixtures/` | Fake remote MCP servers (including one with a local-file tool), fake OAuth server, fake browser, LevelDB file writer |
 | `scripts/build.mjs` | Builds `dist/`: macOS `.app` zip, Windows `.exe`, `SHA256SUMS` |
 | `scripts/release.mjs` | Signs and publishes a GitHub Release |
 | `scripts/release-keygen.mjs` | Creates the release signing key (once) |
@@ -35,7 +35,7 @@
 | `docs/index.html`, `docs/zh-tw/index.html` | GitHub Pages homepage, English and Traditional Chinese |
 | `docs/assets/` | Homepage logo and screenshots (fake sample data) |
 | `docs/.nojekyll` | Tells GitHub Pages to serve the folder as plain files |
-| `openspec/` | OpenSpec changes `add-mcp-manager`, `show-profile-account`, `add-update-button`: proposals, specs, tasks |
+| `openspec/` | OpenSpec changes `add-mcp-manager`, `show-profile-account`, `add-update-button`, `add-local-file-params`: proposals, specs, tasks |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | Documentation and license |
 
 ## Rust rewrite (`rust/`, in progress)
@@ -53,6 +53,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; backups |
 | `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows |
 | `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE) |
+| `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
 | `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback |
 | `rust/claude_app.rs` | Quit and reopen Claude Desktop |
 | `rust/install.rs` | Copy the program into the install folder; Windows swap |

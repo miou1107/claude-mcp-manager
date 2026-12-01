@@ -12,7 +12,7 @@ pub struct Profile {
     pub dir: PathBuf,
 }
 
-fn home() -> PathBuf {
+pub fn home() -> PathBuf {
     if cfg!(target_os = "windows") {
         if let Ok(p) = std::env::var("USERPROFILE") {
             return PathBuf::from(p);

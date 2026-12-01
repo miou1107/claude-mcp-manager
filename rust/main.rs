@@ -7,6 +7,7 @@ mod claude_app;
 mod config;
 mod install;
 mod leveldb;
+mod localfile;
 mod manager;
 mod oauth;
 mod platform;

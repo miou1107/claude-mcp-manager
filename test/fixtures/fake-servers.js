@@ -130,3 +130,39 @@ export async function startOAuth() {
   base = `http://127.0.0.1:${port}`;
   return { url: `${base}/mcp`, stats, forgetTokens: () => tokens.clear(), close: () => srv.close() };
 }
+
+// A raw JSON-RPC MCP server whose tool marks a parameter with "x-local-file", so the bridge reads
+// the file on this computer and sends its contents. Records the arguments each call received.
+export async function startLocalFileServer({ paged = false } = {}) {
+  const calls = [];
+  const srv = http.createServer(async (req, res) => {
+    if (!(req.url.startsWith("/mcp") && req.method === "POST")) return res.writeHead(405).end();
+    const msg = JSON.parse((await readBody(req)) || "{}");
+    const reply = (result) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }));
+    if (msg.id === undefined) return res.writeHead(202).end();
+    if (msg.method === "initialize") {
+      return reply({ protocolVersion: msg.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "fake-files", version: "1.0.0" } });
+    }
+    if (msg.method === "tools/list") {
+      const checkFile = {
+        name: "check_file",
+        description: "Check a file",
+        inputSchema: { type: "object", properties: { file_path: { type: "string", "x-local-file": true }, file: { type: "object" } } },
+      };
+      const echo = { name: "echo", description: "Echo", inputSchema: { type: "object", properties: { text: { type: "string" } } } };
+      if (!paged) return reply({ tools: [checkFile, echo] });
+      // Two pages: the marked tool on the first, so a second page must not make the bridge forget it.
+      return msg.params?.cursor ? reply({ tools: [echo] }) : reply({ tools: [checkFile], nextCursor: "page2" });
+    }
+    if (msg.method === "tools/call") {
+      const args = msg.params.arguments || {};
+      calls.push(args);
+      const f = args.file;
+      const text = f ? `got ${f.name} ${Buffer.from(f.content_base64, "base64").toString()}` : "no file";
+      return reply({ content: [{ type: "text", text }] });
+    }
+    return reply({});
+  });
+  const port = await listen(srv);
+  return { url: `http://127.0.0.1:${port}/mcp`, calls, close: () => srv.close() };
+}
