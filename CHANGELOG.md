@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- **One-line install without the first-launch warning**: on a Mac, `curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash` in Terminal; on Windows, `irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex` in PowerShell. Each downloads the latest release, checks it against the release's SHA256SUMS and opens it, without the "cannot verify the developer" or "Windows protected your PC" prompt, because a file downloaded from the command line is not marked as coming from the internet. The Mac app is placed in `~/Applications`; on Windows the program is added to the Start menu. Downloading from the release page still works as before.
+- **Install with one command**: the homepage and README now show one install command per system instead of download links. On a Mac, open Terminal and paste `curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash`; on Windows, open PowerShell and paste `irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex`. The command downloads the latest release, checks it against the release's SHA256SUMS and opens it, and the Installed window appears. The Mac app is placed in `~/Applications`; on Windows the program is added to the Start menu.
 
 ## [0.1.10] - 2026-12-02
 
