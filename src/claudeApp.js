@@ -44,9 +44,11 @@ function macRunningProfile() {
   return runningProfileFromPs(r.stdout || "", path.join(os.homedir(), "Library", "Application Support", "Claude"));
 }
 
+// PowerShell exits 1 when Get-Process finds nothing, even with SilentlyContinue; `exit 0` keeps
+// "Claude has closed" from reading as "cannot tell".
 function winDesktopPaths() {
   const ps = spawnSync("powershell.exe", ["-NoProfile", "-Command",
-    "Get-Process -Name claude -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }"],
+    "Get-Process -Name claude -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }; exit 0"],
   { encoding: "utf8", windowsHide: true });
   if (ps.status === 0) {
     const re = new RegExp(WIN_DESKTOP, "i");

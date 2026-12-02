@@ -44,7 +44,8 @@ The program then installs itself into a fixed folder in your user account:
    services below. Click **Install** next to one. For a server that is not listed, click
    **Custom install** and enter a name and its `https://` URL.
 3. Click **Restart Claude** in the banner. Claude asks before closing; conversations in progress
-   are interrupted.
+   are interrupted. The page closes Claude and opens it again; if Claude does not close or does not
+   reopen, the banner says to open Claude yourself.
 4. If the server needs a sign-in, Claude's first use of it opens the browser to sign in once.
 
 When you are done, close the tab; the program stops on its own a few minutes later.
