@@ -27,6 +27,22 @@ executable and `args[0]` is `bridge`, exposing the URL; otherwise as `local`, ex
 - **WHEN** an entry is `{command: "node", args: ["server.js"]}`
 - **THEN** it is listed as `local` and its command is not returned
 
+### Requirement: One sign-in per Claude profile
+Entries the manager writes SHALL carry the profile id as a third argument,
+`["bridge", <url>, "--profile=<id>"]`, where the id is the first 12 hex digits of the SHA-256 of the
+profile folder path (its parent folder resolved, so the id is the same before and after Claude creates
+the folder). The bridge SHALL key its sign-in storage and callback port on profile id plus
+URL. Entries without the argument (written by earlier versions) SHALL keep the storage keyed on the
+URL alone.
+
+#### Scenario: Two profiles add the same server
+- **WHEN** a work profile and a personal profile both install `https://ops.example/mcp`
+- **THEN** each signs in on its own and keeps using its own sign-in afterwards
+
+#### Scenario: Entry from an earlier version
+- **WHEN** an entry has only `["bridge", <url>]`
+- **THEN** it is still listed as `url` and keeps the sign-in it already had
+
 ### Requirement: Safe writes
 Every add, edit or delete SHALL back up the config file with a timestamp first, change only the one
 entry under `mcpServers`, keep every other key and the original indentation, and refuse to write when

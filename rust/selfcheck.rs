@@ -27,8 +27,8 @@ pub(crate) fn state_of(ok: bool, status: &str) -> &'static str {
     }
 }
 
-fn probe(url: &str, install_dir: &Path) -> (bool, String) {
-    let token = OAuth::new(url, install_dir).access_token();
+fn probe(url: &str, profile: Option<&str>, install_dir: &Path) -> (bool, String) {
+    let token = OAuth::new(url, profile, install_dir).access_token();
     let agent = crate::util::http_agent(Duration::from_secs(15));
     let body = json!({
         "jsonrpc": "2.0",
@@ -89,7 +89,7 @@ pub fn self_check(profile_dir: &Path, exe: &Path, install_dir: &Path) -> Vec<Che
             });
             for e in url_entries {
                 if let Some(url) = &e.source {
-                    let (ok, status) = probe(url, install_dir);
+                    let (ok, status) = probe(url, e.profile.as_deref(), install_dir);
                     checks.push(Check {
                         name: e.name.clone(),
                         ok,
