@@ -22,11 +22,17 @@ fn powershell(cmd: &str) -> Option<String> {
     }
 }
 
+// Paths of the running processes with this name. PowerShell exits 1 when Get-Process finds
+// nothing, even with SilentlyContinue, so the command ends with `exit 0`: otherwise "Claude has
+// closed" reads as "cannot tell" and every restart stops at the closing step.
+#[cfg(target_os = "windows")]
+fn process_paths_command(name: &str) -> String {
+    format!("Get-Process -Name {name} -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Path }}; exit 0")
+}
+
 #[cfg(target_os = "windows")]
 fn win_desktop_paths() -> Option<Vec<String>> {
-    let out = powershell(
-        "Get-Process -Name claude -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }",
-    )?;
+    let out = powershell(&process_paths_command("claude"))?;
     let re_ok = |p: &str| {
         let lower = p.to_lowercase();
         lower.contains("anthropicclaude") || lower.contains("windowsapps")
@@ -128,6 +134,18 @@ pub fn restart_claude() -> serde_json::Value {
     }
     sleep_ms(800);
     json!({ "reopened": open_claude(win_exe.as_deref()), "closed": true })
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::*;
+
+    // Once Claude has closed, the check must say "nothing running", not "cannot tell".
+    #[test]
+    fn finding_no_process_is_an_answer() {
+        let out = powershell(&process_paths_command("cmm_no_such_process_42"));
+        assert_eq!(out.as_deref().map(str::trim), Some(""));
+    }
 }
 
 // ---------------- macOS ----------------

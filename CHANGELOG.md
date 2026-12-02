@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Restart Claude works on Windows**: pressing **Restart Claude** closed Claude but never opened it again, and the banner said "Claude did not reopen. Please open Claude yourself." The page checks that Claude has closed by listing its running processes, and once none were left that check reported a failure (PowerShell ends with an error when it finds no process), so the page took "closed" for "cannot tell" and stopped. The check now treats "no Claude running" as closed, and Claude reopens. A test on Windows fails if the check ever reads "nothing running" as a failure again.
+
 ## [0.1.14] - 2026-12-03
 
 - **The Start menu shows the icon after an update**: Windows keeps the icon it first saw for a Start menu shortcut, so a shortcut made before the program had an icon kept the default icon even after updating to a version that has one. The first start of each new version now re-saves the Start menu shortcut with the program's icon and refreshes the Windows icon cache, once per version. The install command also names the icon when it makes the shortcut.
