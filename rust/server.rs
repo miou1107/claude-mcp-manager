@@ -171,7 +171,34 @@ fn build_state(exe: &std::path::Path) -> Value {
             }
         })
         .collect();
-    json!({ "profiles": list })
+    json!({ "profiles": list, "report": crate::report::enabled() })
+}
+
+// Sends a problem report with the self-check results the page already ran.
+fn send_report(exe: &std::path::Path, checks: &Mutex<HashMap<String, CheckJob>>, message: &str) -> Resp {
+    if message.trim().is_empty() {
+        return json_resp(400, &json!({ "error": "empty_message" }));
+    }
+    if !crate::report::enabled() {
+        return json_resp(503, &json!({ "error": "not_configured" }));
+    }
+    let checks: serde_json::Map<String, Value> = checks
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k.clone(), v.checks.clone().unwrap_or(Value::Null)))
+        .collect();
+    let payload = crate::report::build(message, exe, Value::Object(checks));
+    match crate::report::send(&payload) {
+        Ok(()) => {
+            crate::util::log("manager", "problem report sent");
+            json_resp(200, &json!({ "ok": true }))
+        }
+        Err(e) => {
+            crate::util::log("manager", &format!("problem report not sent: {e}"));
+            json_resp(502, &json!({ "error": "send_failed" }))
+        }
+    }
 }
 
 fn find_dir(name: &str) -> Result<PathBuf, ()> {
@@ -258,6 +285,16 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
     };
 
     let s = |v: &Value, k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+
+    // Sending a report can take up to 30 seconds; it answers from its own thread so the page and its
+    // heartbeat keep working meanwhile.
+    if path == "/api/report" && method == Method::Post {
+        let (exe, checks, message) = (ctx.exe.clone(), ctx.checks.clone(), s(&parsed, "message"));
+        std::thread::spawn(move || {
+            let _ = req.respond(send_report(&exe, &checks, &message));
+        });
+        return;
+    }
 
     let resp = match (path.as_str(), &method) {
         ("/api/heartbeat", Method::Post) => json_resp(200, &json!({ "ok": true })),

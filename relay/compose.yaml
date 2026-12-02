@@ -1,0 +1,11 @@
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      GITHUB_TOKEN: ${GITHUB_TOKEN}
+      REPO: ${REPO}
+      TRUST_PROXY: "1"
+      HOST: "0.0.0.0"
