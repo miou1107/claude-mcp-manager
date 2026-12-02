@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<title>Claude MCP Manager：Claude 桌面版遠端 MCP 安裝工具</title>
-<meta name="description" content="Claude 桌面版 MCP 貼網址安裝，免改設定檔，沒有安裝 MCP 的權限也能用。免費開源，支援 macOS 與 Windows。">
+<title>Claude MCP Manager：Claude 桌面版 MCP 安裝工具</title>
+<meta name="description" content="Claude 桌面版 MCP 一鍵安裝，免改設定檔，沒有安裝 MCP 的權限也能用。免費開源，支援 macOS 與 Windows。">
 <link rel="canonical" href="https://miou1107.github.io/claude-mcp-manager/zh-tw/">
 <link rel="alternate" hreflang="en" href="https://miou1107.github.io/claude-mcp-manager/">
 <link rel="alternate" hreflang="zh-Hant-TW" href="https://miou1107.github.io/claude-mcp-manager/zh-tw/">
@@ -13,13 +13,13 @@
 <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Claude MCP Manager">
-<meta property="og:description" content="Claude 桌面版 MCP 貼網址安裝，免改設定檔，沒有安裝 MCP 的權限也能用。免費開源，支援 macOS 與 Windows。">
+<meta property="og:description" content="Claude 桌面版 MCP 一鍵安裝，免改設定檔，沒有安裝 MCP 的權限也能用。免費開源，支援 macOS 與 Windows。">
 <meta property="og:url" content="https://miou1107.github.io/claude-mcp-manager/zh-tw/">
 <meta property="og:locale" content="zh_TW">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:image" content="https://miou1107.github.io/claude-mcp-manager/assets/screens/zh-1-list.png">
-<meta property="og:image:width" content="2000">
-<meta property="og:image:height" content="1400">
+<meta property="og:image" content="https://miou1107.github.io/claude-mcp-manager/assets/screens/zh-market.png">
+<meta property="og:image:width" content="2336">
+<meta property="og:image:height" content="1560">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
@@ -29,7 +29,7 @@
   "operatingSystem": "macOS (Apple Silicon), Windows 10, Windows 11",
   "applicationCategory": "UtilitiesApplication",
   "inLanguage": "zh-Hant-TW",
-  "description": "Claude 桌面版 MCP 貼網址安裝，免改設定檔，沒有安裝 MCP 的權限也能用。免費開源。",
+  "description": "Claude 桌面版 MCP 一鍵安裝，免改設定檔，沒有安裝 MCP 的權限也能用。免費開源。",
   "url": "https://miou1107.github.io/claude-mcp-manager/zh-tw/",
   "downloadUrl": "https://github.com/miou1107/claude-mcp-manager/releases",
   "license": "https://opensource.org/licenses/MIT",
@@ -284,38 +284,6 @@
     text-align: center;
   }
 
-  .specs {
-    background: var(--soft);
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    padding: 64px 0;
-  }
-  .specs .wrap {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 24px;
-    text-align: center;
-  }
-  .spec b {
-    display: block;
-    font-size: 56px;
-    line-height: 1.05;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .spec b small {
-    font-size: 21px;
-    font-weight: 600;
-    margin-left: 5px;
-    letter-spacing: 0;
-    color: var(--brand);
-  }
-  .spec span {
-    display: block;
-    margin-top: 12px;
-    color: var(--muted);
-    font-size: 15px;
-  }
 
   .feature { padding: 98px 0; }
   .feature .wrap {
@@ -347,42 +315,6 @@
     color: var(--muted);
     margin: 0;
   }
-  .visual {
-    background: var(--soft);
-    border: 1px solid var(--line);
-    border-radius: 28px;
-    aspect-ratio: 4 / 3;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 36px;
-  }
-  .visual .big {
-    font-size: 88px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--brand);
-    line-height: 1.1;
-    text-align: center;
-  }
-  .visual .big .bar-accent {
-    display: block;
-    width: 56px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--yellow);
-    margin: 20px auto 16px;
-  }
-  .visual .big small {
-    display: block;
-    font-size: 18px;
-    color: var(--muted);
-    font-weight: 500;
-    letter-spacing: 0;
-    line-height: 1.5;
-    max-width: 280px;
-    margin: 0 auto;
-  }
   .shot-card {
     background: var(--soft);
     border: 1px solid var(--line);
@@ -393,6 +325,8 @@
   .shot-card .window-bar { height: 28px; padding: 0 11px; }
   .shot-card .window-dots span { width: 8px; height: 8px; }
   .shot-card .window-title { font-size: 11px; }
+  .shot-card.narrow { display: flex; justify-content: center; padding: 28px 18px; }
+  .shot-card.narrow img { display: block; width: 100%; max-width: 300px; height: auto; border-radius: 14px; box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16); }
 
   .dark {
     background: var(--ink);
@@ -550,7 +484,6 @@
     h1 { font-size: 50px; }
     h2 { font-size: 36px; }
     .feature .wrap, .feature.has-shot .wrap, .feature.flip.has-shot .wrap { gap: 40px; }
-    .visual .big { font-size: 74px; }
   }
   @media (max-width: 820px) {
     h1 { font-size: 36px; }
@@ -560,9 +493,6 @@
     .stage { width: calc(100% - 24px); padding: 24px 14px 20px; border-radius: 22px 22px 0 0; margin-top: 40px; }
     .window-bar { height: 28px; }
     .window-title { font-size: 11px; }
-    .specs { padding: 48px 0; }
-    .specs .wrap { grid-template-columns: repeat(2, 1fr); row-gap: 36px; }
-    .spec b { font-size: 44px; }
     .feature { padding: 66px 0; }
     .feature .wrap,
     .feature.has-shot .wrap,
@@ -570,7 +500,6 @@
     .install .grid,
     .steps { grid-template-columns: 1fr; gap: 28px; }
     .feature.flip .copy { order: 0; }
-    .visual .big { font-size: 64px; }
     .dark, .install { padding: 76px 0; }
     .faq { padding: 72px 0; }
     .bar nav a.optional { display: none; }
@@ -611,8 +540,8 @@
   <div class="wrap">
     <img class="hero-logo" src="../assets/logo.svg" alt="Claude MCP Manager 圖示" width="64" height="64">
     <p class="eyebrow">Claude 桌面版專用 · macOS、Windows</p>
-    <h1>Claude 桌面版 MCP<br>貼網址直接裝</h1>
-    <p class="lead">Claude 桌面版 MCP 貼網址安裝，免改設定檔，沒有安裝 MCP 的權限也能用，讓外部工具直接接進對話。</p>
+    <h1>Claude 桌面版 MCP 市集<br>點一下就安裝</h1>
+    <p class="lead">Claude 桌面版 MCP 一鍵安裝，免改設定檔，沒有安裝 MCP 的權限也能用，讓外部工具直接接進對話。</p>
     <div class="buttons">
       <a class="btn primary" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-mac-arm64.zip">下載 macOS 版</a>
       <a class="btn" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-win-x64.exe">下載 Windows 版</a>
@@ -625,40 +554,18 @@
         <div class="window-dots"><span></span><span></span><span></span></div>
         <span class="window-title">MCP 管理</span>
       </div>
-      <img src="../assets/screens/zh-1-list.png" width="1000" height="700" alt="MCP 管理主畫面，上方顯示帳號選單 alex@example.com 與新增 MCP 按鈕，清單列出本機程式與網址型 MCP，下方列出唯讀的 Claude 內建擴充功能。">
+      <img src="../assets/screens/zh-market.png" width="2336" height="1560" alt="MCP 市集畫面：上方是推薦清單 Team CRM、Team Wiki、Sales Report，下方列出 DeepWiki、Notion、GitHub 等公開服務，每一列右邊有安裝按鈕。">
     </div>
-    <p class="cap">管理畫面在瀏覽器打開，程式只在自己電腦上執行。關掉分頁後，程式會在幾分鐘內自動結束。</p>
+    <p class="cap">打開程式後，瀏覽器會顯示 MCP 市集。上方的推薦清單由管理者維護，下方是 DeepWiki、Notion、GitHub 這類公開服務，找到要用的服務按「安裝」即可。</p>
   </div>
 </section>
 
-<section class="specs" aria-label="核心規格">
-  <div class="wrap">
-    <div class="spec"><b>2<small>個欄位</small></b><span>名稱選填，貼網址就裝</span></div>
-    <div class="spec"><b>0<small>行 JSON</small></b><span>不用手改設定檔</span></div>
-    <div class="spec"><b>10<small>份備份</small></b><span>每次更動前自動保留</span></div>
-    <div class="spec"><b>$0</b><span>免費、MIT 開源</span></div>
-  </div>
-</section>
-
-<section class="feature" id="features">
+<section class="feature flip has-shot" id="features">
   <div class="wrap">
     <div class="copy">
-      <p class="tag">沒有安裝權限</p>
-      <h2>沒有安裝 MCP 的權限<br>照樣能裝遠端 MCP</h2>
-      <p class="body">Claude 帳號沒有安裝 MCP 的權限時，設定頁面找不到新增的地方。Claude 桌面版還是會讀取 <code>claude_desktop_config.json</code>，不過自己改 JSON 很容易打壞格式，檔案本身也只認本機程式。這個小工具會寫好設定並透過本機橋接連上遠端網址，不用自己碰設定檔。</p>
-    </div>
-    <div class="visual">
-      <div class="big">0 行<span class="bar-accent" aria-hidden="true"></span><small>免手改 JSON 設定檔，直接寫入並透過本機橋接連線</small></div>
-    </div>
-  </div>
-</section>
-
-<section class="feature flip has-shot">
-  <div class="wrap">
-    <div class="copy">
-      <p class="tag">貼網址安裝</p>
-      <h2>填上網址就安裝<br>清單一眼看清</h2>
-      <p class="body">點右上角「新增 MCP」貼上 https 網址就能安裝，名稱沒填，會自動從網址帶入。裝好的 MCP 之後也能在清單裡修改名稱、網址，或直接刪除。設定檔裡原有的本機程式 MCP 也會列在清單上，可以刪除，但不顯示執行指令。</p>
+      <p class="tag">自訂安裝</p>
+      <h2>清單裡沒有的 MCP<br>填名稱與網址就能裝</h2>
+      <p class="body">要用的 MCP 不在市集裡，按「自訂安裝」，填上名稱與 https 網址再按「新增」。程式會自動寫好 Claude 的設定並連上這個網址，所以不用自己改 JSON，帳號沒有安裝 MCP 的權限也能用。</p>
     </div>
     <div class="shot-card">
       <div class="window">
@@ -666,7 +573,7 @@
           <div class="window-dots"><span></span><span></span><span></span></div>
           <span class="window-title">新增 MCP</span>
         </div>
-        <img src="../assets/screens/zh-2-add.png" width="1000" height="700" loading="lazy" alt="新增 MCP 視窗，包含選填的名稱欄位與已填入 https://docs.example.com/mcp 的 MCP 網址欄位，以及取消與安裝按鈕。">
+        <img src="../assets/screens/zh-custom.png" width="1340" height="1014" loading="lazy" alt="新增 MCP 視窗，名稱欄位填了 Project Tracker，網址欄位填了 https://tracker.example.com/mcp，下方有取消與新增按鈕。">
       </div>
     </div>
   </div>
@@ -675,9 +582,9 @@
 <section class="feature has-shot">
   <div class="wrap">
     <div class="copy">
-      <p class="tag">套用與登入</p>
-      <h2>一鍵重啟 Claude<br>OAuth 登入一次就好</h2>
-      <p class="body">安裝完成後，點上方綠色橫條裡的「重新啟動 Claude」就能讓設定生效，關閉前 Claude 會先跳出確認視窗。如果遠端 MCP 需要 OAuth 登入，Claude 第一次使用時會開瀏覽器完成授權，登入狀態保留在這台電腦上。</p>
+      <p class="tag">安裝狀態</p>
+      <h2>每個 MCP 能不能用<br>打開清單就知道</h2>
+      <p class="body">「已安裝的MCP」會標出每個 MCP 的狀態：正常、需要登入或有問題。打開這個頁面時會自動檢查一次連線，按「自檢」可以再檢查。需要登入的服務，第一次在 Claude 使用時會打開瀏覽器登入頁，登入一次之後就不用再登。設定檔裡原本就有的本機程式 MCP 也會列出來，可以移除，但不顯示執行指令。</p>
     </div>
     <div class="shot-card">
       <div class="window">
@@ -685,34 +592,21 @@
           <div class="window-dots"><span></span><span></span><span></span></div>
           <span class="window-title">MCP 管理</span>
         </div>
-        <img src="../assets/screens/zh-3-installed.png" width="1000" height="700" loading="lazy" alt="安裝 docs 後的畫面，上方出現綠色橫條顯示已安裝 docs，重新啟動 Claude 後生效，右側提供重新啟動 Claude 按鈕。">
+        <img src="../assets/screens/zh-installed.png" width="1766" height="921" loading="lazy" alt="已安裝的MCP 畫面：DeepWiki 標示正常，Notion 標示需要登入並註明首次使用需瀏覽器登入，filesystem 標示為本機程式，右上角有自檢按鈕。">
       </div>
     </div>
   </div>
 </section>
 
-<section class="feature flip">
+<section class="feature flip has-shot">
   <div class="wrap">
     <div class="copy">
       <p class="tag">多帳號支援</p>
-      <h2>多個 Claude 帳號<br>挑對信箱再修改</h2>
-      <p class="body">平常用帳號切換工具、電腦裡有多個 Claude 資料夾時，右上角選單會依登入信箱列出每個設定檔，選好要改的帳號再動手。信箱只從本機的 Claude 檔案讀取，不會傳到任何外部伺服器。清單下方也會列出 Claude 內建的桌面擴充功能。</p>
+      <h2>多個 Claude 帳號<br>依登入信箱分開管理</h2>
+      <p class="body">電腦裡登入過多個 Claude 帳號時，「我的Claude帳號」選單會依目前登入的信箱列出每個帳號，選好帳號再安裝或移除 MCP。信箱只從本機的 Claude 檔案讀取，不會傳到任何外部伺服器。</p>
     </div>
-    <div class="visual">
-      <div class="big">多帳號<span class="bar-accent" aria-hidden="true"></span><small>依登入信箱辨識資料夾，分開管理各帳號的設定檔</small></div>
-    </div>
-  </div>
-</section>
-
-<section class="feature">
-  <div class="wrap">
-    <div class="copy">
-      <p class="tag">備份與安全</p>
-      <h2>每次更動先備份<br>資料留在自己電腦</h2>
-      <p class="body">每次修改前都會自動備份設定檔並保留最近 10 份，寫入時只動你調整的項目，不影響 Claude 其他設定。如果設定檔原本的格式就有錯，程式不會寫入，原本的內容保持不動。整個工具只在本機執行，只有檢查新版時會連上 GitHub，背景自動更新前會先驗證維護者的數位簽章，更新後原本裝好的 MCP 繼續正常運作。</p>
-    </div>
-    <div class="visual">
-      <div class="big">10 份<span class="bar-accent" aria-hidden="true"></span><small>每次寫入設定檔前自動備份，保留最近 10 份備份檔</small></div>
+    <div class="shot-card narrow">
+      <img src="../assets/screens/zh-accounts.png" width="576" height="787" loading="lazy" alt="側邊欄的我的Claude帳號選單展開，列出 alex@example.com 與 alex.chen@example.org 兩個帳號。">
     </div>
   </div>
 </section>
@@ -729,13 +623,13 @@
       </div>
       <div class="step">
         <b>步驟 02</b>
-        <h3>貼上網址安裝</h3>
-        <p>點「新增 MCP」，貼上遠端 MCP 網址再按「安裝」，名稱沒填會自動帶入。</p>
+        <h3>從市集安裝</h3>
+        <p>在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的服務，按「自訂安裝」填入名稱與網址。</p>
       </div>
       <div class="step">
         <b>步驟 03</b>
         <h3>重啟 Claude 套用</h3>
-        <p>點綠色橫條的「重新啟動 Claude」，重開後就能在對話裡請 Claude 使用這個 MCP。</p>
+        <p>按上方的「重新啟動 Claude」，Claude 重開後就能在對話裡使用這個 MCP。</p>
       </div>
     </div>
   </div>
@@ -744,7 +638,7 @@
 <section class="install" id="download">
   <div class="wrap">
     <h2>免費下載</h2>
-    <p class="sub">MIT 開源免費。有新版時會在背景通過簽章驗證後自動更新，原本裝好的 MCP 不受影響。</p>
+    <p class="sub">MIT 開源免費。有新版時會在背景通過簽章驗證後自動更新，管理頁左下角也會出現「更新」按鈕，原本裝好的 MCP 不受影響。</p>
     <div class="grid">
       <div class="box">
         <div class="box-head">
@@ -775,7 +669,7 @@
     <div class="list">
       <details>
         <summary>可以新增本機執行的 MCP 嗎？</summary>
-        <p>不行。這個工具只支援新增網址型的遠端 MCP。需要透過 npx、uvx 或 Docker 在本機執行的 MCP 沒辦法從這裡加入，不過原本已經在設定檔裡的本機程式會列在清單上，可以直接刪除。</p>
+        <p>不行。這個工具只支援新增網址型的遠端 MCP。需要透過 npx、uvx 或 Docker 在本機執行的 MCP 沒辦法從這裡加入，不過原本已經在設定檔裡的本機程式會列在清單上，可以直接移除。</p>
       </details>
       <details>
         <summary>Gmail 跟 Google Drive 這些連接器也在這裡管嗎？</summary>
@@ -795,7 +689,11 @@
       </details>
       <details>
         <summary>設定檔、信箱或登入資料會被傳出去嗎？</summary>
-        <p>不會。設定檔跟 OAuth 登入狀態都留在本機電腦上，多帳號選單顯示的信箱也只從 Claude 本機檔案讀取。程式唯一會連網的動作，只有去 GitHub 檢查有沒有新版本。</p>
+        <p>不會。設定檔跟登入狀態都留在本機電腦上，帳號選單顯示的信箱也只從 Claude 本機檔案讀取。程式只在三種情況連網：讀取推薦清單、到 GitHub 檢查新版本，以及連上已安裝的 MCP 網址。</p>
+      </details>
+      <details>
+        <summary>遠端 MCP 讀得到我電腦上的檔案嗎？</summary>
+        <p>只讀得到對話裡指定的檔案。遠端工具需要檔案、而且對話裡給了檔名或路徑時，程式才會讀取那個檔案再傳過去，限文件與圖片、20 MB 以內；隱藏資料夾裡的檔案一律不讀。</p>
       </details>
       <details>
         <summary>會不小心把 Claude 的設定檔改壞嗎？</summary>

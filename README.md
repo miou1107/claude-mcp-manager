@@ -1,8 +1,10 @@
 # Claude MCP Manager
 
-Add a remote MCP server to Claude Desktop with only a name and a URL.
+Install MCP servers in Claude Desktop from a marketplace page, or add any remote server with a name and a URL.
 
 Homepage: https://miou1107.github.io/claude-mcp-manager/
+
+![The MCP marketplace: a recommended list at the top and public services such as DeepWiki, Notion and GitHub below, each with an Install button](docs/assets/screens/en-market.png)
 
 If your Claude account has no permission to install MCP servers, Claude Desktop still loads the
 servers listed in `claude_desktop_config.json`, so this small program edits that file for you and
@@ -45,6 +47,8 @@ Updates downloaded by the program itself do not show this warning again.
 4. If the server needs a sign-in, Claude's first use of it opens the browser to sign in once.
 
 When you are done, close the tab; the program stops on its own a few minutes later.
+
+![Installed MCP servers: DeepWiki marked OK, Notion marked Needs sign-in](docs/assets/screens/en-installed.png)
 
 - **My Claude account**: one entry per Claude data folder that Claude has opened (account switchers
   keep several), shown by the email that folder is signed in with now. The email is read from Claude's own files on this computer and
@@ -166,19 +170,20 @@ MIT
 
 ## 中文說明
 
-Claude MCP Manager 讓 Claude 桌面版加入遠端 MCP 網址，沒有安裝 MCP 的權限也能使用。介紹頁：https://miou1107.github.io/claude-mcp-manager/zh-tw/
+Claude MCP Manager 讓 Claude 桌面版從 MCP 市集一鍵安裝，也能填網址加入其他遠端 MCP，沒有安裝 MCP 的權限也能使用。介紹頁：https://miou1107.github.io/claude-mcp-manager/zh-tw/
+
+![MCP 市集畫面：上方是推薦清單，下方是 DeepWiki、Notion、GitHub 等公開服務，每一列都有安裝按鈕](docs/assets/screens/zh-market.png)
 
 1. Mac 下載 `claude-mcp-manager-mac-arm64.zip`，解壓縮後打開 Claude MCP Manager；Windows 下載 `claude-mcp-manager-win-x64.exe` 後直接執行。
 2. 第一次打開時，Mac 會顯示無法驗證開發者，到「系統設定 > 隱私權與安全性」按「強制打開」；Windows 會顯示「Windows 已保護您的電腦」，按「其他資訊 > 仍要執行」。
-3. 瀏覽器打開管理頁後，在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的，按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
-4. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。
+3. 瀏覽器打開管理頁後，在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的服務，按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
+4. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。「已安裝的MCP」會標出每個 MCP 是正常、需要登入還是有問題。
 
 之後有新版會在背景自動更新，不用重新下載。
 
-## Rust rewrite (in progress)
+## Building the Rust binary
 
-The program is being rewritten in Rust so each platform ships a single native binary of about 1.1 MB
-(the Bun build was ~40–115 MB), with the same features and the same install locations.
+The program is written in Rust, so each platform ships a single native binary of about 1 MB.
 
 ```bash
 cargo build --release   # target/release/claude-mcp-manager[.exe]
