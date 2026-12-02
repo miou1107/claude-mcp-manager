@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Installer says you can close the window**: after a successful install, `install.ps1` and `install.sh` now print two short lines: that the install is done and the window can be closed, and that to add MCP servers or change settings later you open the app again — on Windows from the Start menu, on a Mac from the Applications folder or Launchpad.
+
 ## [0.1.11] - 2026-12-02
 
 - **Each Claude account signs in on its own**: two Claude accounts on one computer (for example a work and a personal one) that installed the same server shared one sign-in, so the second account silently used the first one's login. Servers installed or edited from now on remember which account they belong to, and each account signs in once for itself. Servers installed with an earlier version keep the sign-in they have. If two accounts already share one, edit that server once in one of the accounts: it then asks that account to sign in for itself.
