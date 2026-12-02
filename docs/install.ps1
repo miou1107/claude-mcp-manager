@@ -72,6 +72,10 @@
             $sc.Save()
             Write-Host "Added $app to the Start menu."
         }
+
+        Write-Host ""
+        Write-Host "All done. You can close this window."
+        Write-Host "To add MCP servers or change settings later, open the Start menu and search for $app."
     } catch {
         # Show the reason without closing the user's PowerShell window (no `exit`).
         Write-Host $_.Exception.Message -ForegroundColor Red

@@ -44,4 +44,8 @@ echo "Installed to $DEST/$APP.app"
 if [ "${CMM_INSTALL_NO_OPEN:-}" != "1" ]; then
   open "$DEST/$APP.app"
   echo "Opening $APP. The manager page will open in your browser."
+
+  echo ""
+  echo "All done. You can close this window."
+  echo "To add MCP servers or change settings later, open $APP from your Applications folder or Launchpad."
 fi
