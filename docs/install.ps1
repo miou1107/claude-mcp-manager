@@ -69,6 +69,7 @@
             $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
             $sc.TargetPath = $installed
             $sc.WorkingDirectory = Split-Path $installed
+            $sc.IconLocation = "$installed,0"
             $sc.Save()
             Write-Host "Added $app to the Start menu."
         }

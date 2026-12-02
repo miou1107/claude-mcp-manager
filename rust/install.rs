@@ -42,6 +42,59 @@ pub fn newer(tag: &str, current: &str) -> bool {
     }
 }
 
+// Windows keeps the icon it first saw for a Start menu shortcut. A shortcut made while the program
+// had no icon (before 0.1.12) keeps showing the default icon after updates. The first start of each
+// new version re-saves the shortcut with the program's own icon and refreshes the icon cache, once.
+const ICON_MARK: &str = "icon-refreshed.json";
+
+pub fn icon_refresh_due(dir: &Path, version: &str) -> bool {
+    std::fs::read_to_string(dir.join(ICON_MARK))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(String::from))
+        .as_deref()
+        != Some(version)
+}
+
+fn mark_icon_refreshed(dir: &Path, version: &str) {
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(dir.join(ICON_MARK), serde_json::json!({ "version": version }).to_string());
+}
+
+pub fn refresh_start_menu_icon_once(dir: &Path, version: &str) {
+    if !cfg!(target_os = "windows") || std::env::var("CMM_NO_ICON_REFRESH").is_ok() {
+        return;
+    }
+    if !icon_refresh_due(dir, version) {
+        return;
+    }
+    // Marked first, so a failure is not retried on every start.
+    mark_icon_refreshed(dir, version);
+    let Ok(appdata) = std::env::var("APPDATA") else { return };
+    let lnk = Path::new(&appdata).join(r"Microsoft\Windows\Start Menu\Programs\Claude MCP Manager.lnk");
+    if !lnk.exists() {
+        return; // The installer makes the shortcut; this only repairs one that exists.
+    }
+    let exe = dir.join(format!("{APP_ID}.exe"));
+    let script = "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:CMM_LNK); \
+                  $s.IconLocation = $env:CMM_EXE + ',0'; $s.Save()";
+    let saved = crate::platform::hide_window(&mut std::process::Command::new("powershell"))
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env("CMM_LNK", &lnk)
+        .env("CMM_EXE", &exe)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    let cache = crate::platform::hide_window(&mut std::process::Command::new("ie4uinit.exe"))
+        .arg("-show")
+        .status()
+        .is_ok();
+    crate::util::log(
+        "manager",
+        &format!("Start menu icon refreshed for v{version} (shortcut saved: {saved}, icon cache: {cache})"),
+    );
+}
+
 pub fn is_compiled(exe: &Path) -> bool {
     exe.file_name()
         .and_then(|n| n.to_str())
@@ -174,5 +227,21 @@ pub fn self_install(version: &str) -> InstallResult {
             }
             Err(e) => InstallResult::Error(e.to_string()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_start_menu_icon_is_refreshed_once_per_version() {
+        let d = std::env::temp_dir().join(format!("cmm-icon-mark-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        assert!(icon_refresh_due(&d, "0.1.14"), "never refreshed");
+        mark_icon_refreshed(&d, "0.1.14");
+        assert!(!icon_refresh_due(&d, "0.1.14"), "same version again");
+        assert!(icon_refresh_due(&d, "0.1.15"), "a new version refreshes again");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

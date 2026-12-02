@@ -42,6 +42,10 @@ fn main() {
         platform::attach_parent_console();
     }
 
+    if matches!(args.first().map(|s| s.as_str()), None | Some("bridge")) {
+        install::refresh_start_menu_icon_once(&platform::install_dir(), version::VERSION);
+    }
+
     match args.first().map(|s| s.as_str()) {
         Some("--version") | Some("-v") => {
             println!("claude-mcp-manager {}", version::VERSION);
