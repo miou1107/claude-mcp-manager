@@ -50,7 +50,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `Cargo.toml` | Crate manifest and size-optimized release profile |
 | `build.rs` | Puts `assets/icon.ico` into the Windows program as its icon (writes a resource object for the linker; no extra crates) |
 | `tests/windows_icon.rs` | Windows only: fails when the built program carries no icon |
-| `rust/main.rs` | Entry point: manager page (no arguments) or `bridge <url> [--profile=<id>]` |
+| `rust/main.rs` | Entry point: manager page (no arguments), `bridge <url> [--profile=<id>]`, or `restart-claude` (used by an older page after an update) |
 | `rust/manager.rs` | Manager mode: self-install, local server, browser, idle exit, latest-release lookup |
 | `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, embeds the page; logs every change made from the page |
 | `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage, then IndexedDB |
@@ -61,8 +61,8 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) |
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
 | `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server; refresh-token renewal |
-| `rust/claude_app.rs` | Quit and reopen Claude Desktop; Windows test that "no Claude running" counts as closed |
-| `rust/install.rs` | Copy the program into the install folder; Windows swap; once per version, repairs the Start menu shortcut icon |
+| `rust/claude_app.rs` | Quit and reopen Claude Desktop; after an update the newer installed copy does the restart; Windows test that "no Claude running" counts as closed |
+| `rust/install.rs` | Copy the program into the install folder; Windows swap; once per version, repairs the Start menu shortcut icon only when it is wrong |
 | `rust/updater.rs` | GitHub Releases check (at most hourly per computer), Ed25519 signature and checksum verification, in-place swap |
 | `rust/selfcheck.rs` | After-install checks: installed, config found, each server reachable or needs sign-in |
 | `rust/release_key.rs` | Public key that release checksum lists must be signed with |

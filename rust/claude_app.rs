@@ -222,6 +222,48 @@ pub fn restart_claude() -> serde_json::Value {
     json!({ "reopened": reopened, "closed": true })
 }
 
+// ---------------- every OS ----------------
+
+// The page updates the program on disk but keeps running the version it started with, so a restart
+// pressed right after "Update" ran the old restart code (on Windows, the one that never reopened
+// Claude). When the installed copy is newer than this process, it does the restart instead.
+pub fn newer_install_runs_restart(installed: Option<&str>, running: &str) -> bool {
+    installed.map(|v| crate::install::newer(v, running)).unwrap_or(false)
+}
+
+pub fn restart_with_newest() -> serde_json::Value {
+    let dir = crate::platform::install_dir();
+    let installed = crate::install::installed_version(&dir);
+    if newer_install_runs_restart(installed.as_deref(), crate::version::VERSION) {
+        let exe = crate::platform::installed_executable();
+        let out = crate::platform::hide_window(&mut Command::new(&exe))
+            .arg("restart-claude")
+            .output();
+        if let Ok(o) = out {
+            if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&o.stdout) {
+                if v.get("closed").is_some() {
+                    return v;
+                }
+            }
+        }
+        crate::util::log("manager", "the newer installed copy could not restart Claude; trying here");
+    }
+    restart_claude()
+}
+
+#[cfg(test)]
+mod newest_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_newer_installed_copy_takes_over_the_restart() {
+        assert!(newer_install_runs_restart(Some("0.1.16"), "0.1.15"));
+        assert!(!newer_install_runs_restart(Some("0.1.15"), "0.1.15"));
+        assert!(!newer_install_runs_restart(Some("0.1.14"), "0.1.15"));
+        assert!(!newer_install_runs_restart(None, "0.1.15"));
+    }
+}
+
 // ---------------- Linux / other ----------------
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]

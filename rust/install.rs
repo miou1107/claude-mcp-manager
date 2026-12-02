@@ -76,22 +76,31 @@ pub fn refresh_start_menu_icon_once(dir: &Path, version: &str) {
         return; // The installer makes the shortcut; this only repairs one that exists.
     }
     let exe = dir.join(format!("{APP_ID}.exe"));
+    // Saving the shortcut makes Windows list the program under "Recently added" in the Start menu,
+    // with the icon it reads at that moment, which can come out blank. So the shortcut is only
+    // saved when its icon is not already the program's own.
     let script = "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:CMM_LNK); \
-                  $s.IconLocation = $env:CMM_EXE + ',0'; $s.Save()";
-    let saved = crate::platform::hide_window(&mut std::process::Command::new("powershell"))
+                  $want = $env:CMM_EXE + ',0'; \
+                  if ($s.IconLocation -ieq $want) { 'kept' } else { $s.IconLocation = $want; $s.Save(); 'saved' }";
+    let out = crate::platform::hide_window(&mut std::process::Command::new("powershell"))
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
         .env("CMM_LNK", &lnk)
         .env("CMM_EXE", &exe)
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    if out != "saved" {
+        crate::util::log("manager", &format!("Start menu icon for v{version}: shortcut already right ({out})"));
+        return;
+    }
     let cache = crate::platform::hide_window(&mut std::process::Command::new("ie4uinit.exe"))
         .arg("-show")
         .status()
         .is_ok();
     crate::util::log(
         "manager",
-        &format!("Start menu icon refreshed for v{version} (shortcut saved: {saved}, icon cache: {cache})"),
+        &format!("Start menu icon refreshed for v{version} (shortcut saved: true, icon cache: {cache})"),
     );
 }
 

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Restart Claude works right after an update**: the page installs a new version on disk but keeps running the version it started with, so pressing **Restart Claude** right after **Update** still ran the old restart code, and on Windows the banner again said to open Claude yourself. When the installed copy is newer than the running page, that newer copy now does the restart.
+- **No blank icon under "Recently added"**: from 0.1.14 every update re-saved the Start menu shortcut, so Windows listed Claude MCP Manager under "Recently added" with the icon it read at that moment, which came out blank (All apps showed the right icon). The shortcut is now saved only when its icon is wrong. An existing blank entry can be removed from the Start menu by right-clicking it; it also drops off by itself.
+
 ## [0.1.15] - 2026-12-03
 
 - **Restart Claude works on Windows**: pressing **Restart Claude** closed Claude but never opened it again, and the banner said "Claude did not reopen. Please open Claude yourself." The page checks that Claude has closed by listing its running processes, and once none were left that check reported a failure (PowerShell ends with an error when it finds no process), so the page took "closed" for "cannot tell" and stopped. The check now treats "no Claude running" as closed, and Claude reopens. A test on Windows fails if the check ever reads "nothing running" as a failure again.

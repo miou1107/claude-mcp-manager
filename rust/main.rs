@@ -87,6 +87,11 @@ fn main() {
                 }
             }
         }
+        // Used by an older manager page after an update: this newer copy does the restart and
+        // prints the result as JSON.
+        Some("restart-claude") => {
+            println!("{}", claude_app::restart_claude());
+        }
         Some("bridge") => match bridge_args(&args[1..]) {
             Some((url, profile)) => bridge::run_bridge(&url, profile.as_deref(), &platform::install_dir()),
             None => {
