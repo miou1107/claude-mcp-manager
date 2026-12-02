@@ -453,8 +453,41 @@ fn remove_entry(state: &mut State, name: &str) {
     state.raw = Some(s);
 }
 
-fn bridge_value(exe: &Path, url: &str) -> Value {
-    serde_json::json!({ "command": exe.to_string_lossy(), "args": ["bridge", url] })
+// Tells apart the Claude profiles on one computer, so each signs in to a server on its own: two
+// profiles that add the same address (a work and a personal account) must not share one sign-in.
+// A hash of the folder path, so the config does not spell out the folder or the user name.
+pub fn profile_id(dir: &Path) -> String {
+    use sha2::{Digest, Sha256};
+    // Resolve the parent, which exists even before Claude creates the profile folder, so the id is
+    // the same before and after the folder appears.
+    let path = match (dir.parent(), dir.file_name()) {
+        (Some(parent), Some(name)) => fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf()).join(name),
+        _ => dir.to_path_buf(),
+    };
+    let hash = Sha256::digest(path.to_string_lossy().as_bytes());
+    hash.iter().take(6).map(|b| format!("{b:02x}")).collect()
+}
+
+const PROFILE_ARG: &str = "--profile=";
+
+fn bridge_args(url: &str, dir: &Path) -> Value {
+    serde_json::json!(["bridge", url, format!("{PROFILE_ARG}{}", profile_id(dir))])
+}
+
+fn bridge_value(exe: &Path, url: &str, dir: &Path) -> Value {
+    serde_json::json!({ "command": exe.to_string_lossy(), "args": bridge_args(url, dir) })
+}
+
+// The profile id an entry carries; entries written before ids existed have none.
+fn entry_profile(entry: &Value) -> Option<String> {
+    entry
+        .get("args")?
+        .as_array()?
+        .iter()
+        .skip(2)
+        .filter_map(|v| v.as_str()?.strip_prefix(PROFILE_ARG))
+        .find(|id| !id.is_empty())
+        .map(String::from)
 }
 
 // --- public API ---
@@ -466,6 +499,9 @@ pub struct Entry {
     pub kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    // Which sign-in this entry uses; not shown on the page.
+    #[serde(skip)]
+    pub profile: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -493,6 +529,7 @@ pub fn read_profile(dir: &Path, exe: &Path) -> Result<ProfileData, ConfigError> 
                         name,
                         kind: "url".into(),
                         source,
+                        profile: entry_profile(e),
                     };
                 }
             }
@@ -500,6 +537,7 @@ pub fn read_profile(dir: &Path, exe: &Path) -> Result<ProfileData, ConfigError> 
                 name,
                 kind: "local".into(),
                 source: None,
+                profile: None,
             }
         })
         .collect();
@@ -557,7 +595,7 @@ pub fn add_entry(dir: &Path, name: &str, url: &str, exe: &Path) -> Result<String
         name.to_string()
     };
     let original = state.raw.clone();
-    put_entry(&mut state, &final_name, &bridge_value(exe, url), None);
+    put_entry(&mut state, &final_name, &bridge_value(exe, url, dir), None);
     save(dir, &state, original.as_deref())?;
     Ok(final_name)
 }
@@ -596,10 +634,7 @@ pub fn edit_entry(
     let mut value = current;
     if let Some(obj) = value.as_object_mut() {
         obj.insert("command".into(), Value::String(exe.to_string_lossy().into_owned()));
-        obj.insert(
-            "args".into(),
-            serde_json::json!(["bridge", url]),
-        );
+        obj.insert("args".into(), bridge_args(url, dir));
     }
     let original = state.raw.clone();
     if final_name == old_name {
@@ -786,6 +821,57 @@ mod tests {
         // Order preserved: OPS first, weather second.
         let names = server_names(&load(&d).unwrap());
         assert_eq!(names, vec!["OPS".to_string(), "weather".to_string()]);
+    }
+
+    #[test]
+    fn each_claude_profile_gets_its_own_sign_in_id() {
+        let work = tmp();
+        let home = tmp();
+        add_entry(&work, "ops", "https://ops.example/mcp", &exe()).unwrap();
+        add_entry(&home, "ops", "https://ops.example/mcp", &exe()).unwrap();
+        let args = |d: &Path| {
+            let v: Value = serde_json::from_str(&read(d)).unwrap();
+            v["mcpServers"]["ops"]["args"].clone()
+        };
+        assert_eq!(args(&work)[0], "bridge");
+        assert_eq!(args(&work)[1], "https://ops.example/mcp");
+        assert_eq!(args(&work)[2], format!("--profile={}", profile_id(&work)));
+        assert_ne!(profile_id(&work), profile_id(&home));
+        let later = std::env::temp_dir().join(format!("cmm-cfg-later-{}", std::process::id()));
+        let before = profile_id(&later);
+        fs::create_dir_all(&later).unwrap();
+        assert_eq!(profile_id(&later), before, "the id is the same before and after the folder exists");
+        let _ = fs::remove_dir_all(&later);
+        let entry = |d: &Path| read_profile(d, &exe()).unwrap().entries.into_iter().next().unwrap();
+        assert_eq!(entry(&work).profile, Some(profile_id(&work)));
+        assert_eq!(entry(&work).source.as_deref(), Some("https://ops.example/mcp"));
+
+        // Editing the address keeps the profile id.
+        edit_entry(&work, "ops", "ops", "https://ops2.example/mcp", &exe()).unwrap();
+        assert_eq!(args(&work)[2], format!("--profile={}", profile_id(&work)));
+    }
+
+    #[test]
+    fn entries_written_before_profile_ids_still_read() {
+        let d = tmp();
+        let exe_s = exe().to_string_lossy().replace('\\', "\\\\");
+        let input = format!(
+            "{{\n  \"mcpServers\": {{\n    \"ops\": {{\n      \"command\": \"{exe_s}\",\n      \"args\": [\"bridge\", \"https://ops.example/mcp\"]\n    }}\n  }}\n}}\n"
+        );
+        fs::write(d.join(CONFIG_FILE), input).unwrap();
+        let e = read_profile(&d, &exe()).unwrap().entries.into_iter().next().unwrap();
+        assert_eq!(e.kind, "url");
+        assert_eq!(e.source.as_deref(), Some("https://ops.example/mcp"));
+        assert_eq!(e.profile, None);
+
+        // Editing it adds the profile id and keeps the entry's other fields.
+        let mut v: Value = serde_json::from_str(&read(&d)).unwrap();
+        v["mcpServers"]["ops"]["env"] = serde_json::json!({ "KEEP": "1" });
+        fs::write(d.join(CONFIG_FILE), serde_json::to_string_pretty(&v).unwrap()).unwrap();
+        edit_entry(&d, "ops", "ops", "https://ops.example/mcp", &exe()).unwrap();
+        let v: Value = serde_json::from_str(&read(&d)).unwrap();
+        assert_eq!(v["mcpServers"]["ops"]["args"][2], format!("--profile={}", profile_id(&d)));
+        assert_eq!(v["mcpServers"]["ops"]["env"]["KEEP"], "1");
     }
 
     #[test]

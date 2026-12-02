@@ -47,7 +47,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | Path | What it is |
 |---|---|
 | `Cargo.toml` | Crate manifest and size-optimized release profile |
-| `rust/main.rs` | Entry point: manager page (no arguments) or `bridge <url>` |
+| `rust/main.rs` | Entry point: manager page (no arguments) or `bridge <url> [--profile=<id>]` |
 | `rust/manager.rs` | Manager mode: self-install, local server, browser, idle exit, latest-release lookup |
 | `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, embeds the page |
 | `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage, then IndexedDB |

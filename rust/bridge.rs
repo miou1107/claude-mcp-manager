@@ -555,7 +555,7 @@ mod tests {
     }
 }
 
-pub fn run_bridge(url: &str, install_dir: &Path) {
+pub fn run_bridge(url: &str, profile: Option<&str>, install_dir: &Path) {
     let target = match url::Url::parse(url) {
         Ok(u) => u,
         Err(_) => {
@@ -576,7 +576,7 @@ pub fn run_bridge(url: &str, install_dir: &Path) {
         }
     });
 
-    let oauth = OAuth::new(target.as_str(), install_dir);
+    let oauth = OAuth::new(target.as_str(), profile, install_dir);
     let token = oauth.access_token();
     let remote = Remote {
         url: target.to_string(),

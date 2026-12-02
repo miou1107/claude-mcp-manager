@@ -24,6 +24,17 @@ mod updater;
 mod util;
 mod version;
 
+// `bridge <url> [--profile=<id>]`: the id says which Claude profile the entry belongs to.
+fn bridge_args(args: &[String]) -> Option<(String, Option<String>)> {
+    let url = args.first()?.clone();
+    let profile = args[1..]
+        .iter()
+        .filter_map(|a| a.strip_prefix("--profile="))
+        .find(|id| !id.is_empty())
+        .map(String::from);
+    Some((url, profile))
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("-psn_")).collect();
 
@@ -72,8 +83,8 @@ fn main() {
                 }
             }
         }
-        Some("bridge") => match args.get(1) {
-            Some(url) => bridge::run_bridge(url, &platform::install_dir()),
+        Some("bridge") => match bridge_args(&args[1..]) {
+            Some((url, profile)) => bridge::run_bridge(&url, profile.as_deref(), &platform::install_dir()),
             None => {
                 util::log("bridge", "usage: bridge <url>");
                 std::process::exit(2);
@@ -82,5 +93,22 @@ fn main() {
         _ => {
             manager::run_manager();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bridge_arguments_carry_an_optional_profile_id() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(bridge_args(&a(&["https://h/mcp"])), Some(("https://h/mcp".into(), None)));
+        assert_eq!(
+            bridge_args(&a(&["https://h/mcp", "--profile=abc"])),
+            Some(("https://h/mcp".into(), Some("abc".into())))
+        );
+        assert_eq!(bridge_args(&a(&["https://h/mcp", "--profile="])), Some(("https://h/mcp".into(), None)));
+        assert_eq!(bridge_args(&a(&[])), None);
     }
 }

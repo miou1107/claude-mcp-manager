@@ -77,7 +77,8 @@ One executable, two modes:
 
 - No arguments: the manager page on `127.0.0.1`, protected by a per-session token and a Host-header
   check.
-- `bridge <url>`: what Claude starts for each URL entry. It is a stdio MCP server that forwards every
+- `bridge <url> [--profile=<id>]`: what Claude starts for each URL entry. The profile id tells the
+  Claude accounts on one computer apart, so each signs in to a server on its own. It is a stdio MCP server that forwards every
   message to the remote server over Streamable HTTP (falling back to SSE). When the server requires
   OAuth it registers a client, opens the browser, receives the code on a `127.0.0.1` callback and
   stores the tokens under the install folder (`auth/`, file mode 600).
