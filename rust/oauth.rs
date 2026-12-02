@@ -557,8 +557,20 @@ mod tests {
     fn the_wait_ends_when_the_bridge_that_was_signing_in_goes_away() {
         // Claude closes a bridge it gave up on while its sign-in page is open. The bridges waiting
         // for it must notice the free port and run the sign-in themselves, not wait the full time.
-        // Here that sign-in fails at once, because the test server address is unreachable.
+        // A local server that answers 404 to everything ends that sign-in at once, on every OS
+        // (an unreachable address takes seconds to fail on Windows).
+        let fake = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let fake_port = fake.server_addr().to_ip().unwrap().port();
+        let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = asked.clone();
+        std::thread::spawn(move || {
+            for req in fake.incoming_requests() {
+                counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let _ = req.respond(tiny_http::Response::from_string("").with_status_code(404));
+            }
+        });
         let (mut o, dir) = temp_oauth("gone");
+        o.server_url = format!("http://127.0.0.1:{fake_port}/mcp");
         let held = hold_callback_port(&mut o);
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(600));
@@ -567,6 +579,7 @@ mod tests {
         let started = std::time::Instant::now();
         assert_eq!(o.authorize(None, None), None);
         assert!(started.elapsed() < Duration::from_secs(3), "took {:?}", started.elapsed());
+        assert!(asked.load(std::sync::atomic::Ordering::SeqCst) > 0, "the waiting bridge ran the sign-in itself");
         let _ = std::fs::remove_dir_all(dir);
     }
 
