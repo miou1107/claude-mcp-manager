@@ -93,8 +93,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path $srv | Out-Null
           Set-Content -Path (Join-Path $srv 'claude-mcp-manager-win-x64.exe') -Value 'not the program'
           Set-Content -Path (Join-Path $srv 'SHA256SUMS') -Value "version x`n0000000000000000000000000000000000000000000000000000000000000000  claude-mcp-manager-win-x64.exe"
-          $p = Start-Process python -ArgumentList '-m','http.server','8765','--directory',$srv -PassThru -WindowStyle Hidden
-          Start-Sleep -Seconds 2
+          $p = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory',$srv -PassThru -WindowStyle Hidden
+          # Wait until the server answers; a fixed sleep was not always long enough on the runner.
+          $up = $false
+          for ($i = 0; $i -lt 60 -and -not $up; $i++) {
+            try { Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/SHA256SUMS' | Out-Null; $up = $true } catch { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $up) { throw 'local test server did not start' }
           Remove-Item -Force -Recurse (Join-Path $env:TEMP 'claude-mcp-manager-install') -ErrorAction SilentlyContinue
           $env:CMM_INSTALL_BASE = 'http://127.0.0.1:8765'
           $out = Get-Content docs/install.ps1 -Raw | Invoke-Expression 6>&1 | Out-String
