@@ -36,6 +36,7 @@
 | `docs/prototype/marketplace.html` | Approved marketplace prototype the page follows (example sample data) |
 | `docs/index.html`, `docs/zh-tw/index.html` | GitHub Pages homepage, English and Traditional Chinese |
 | `docs/assets/` | Homepage logo and screenshots (fake sample data) |
+| `docs/install.sh`, `docs/install.ps1` | One-line installers for macOS and Windows, served from GitHub Pages; CI runs both against the latest release |
 | `docs/.nojekyll` | Tells GitHub Pages to serve the folder as plain files |
 | `openspec/` | OpenSpec changes `add-mcp-manager`, `show-profile-account`, `add-update-button`, `add-local-file-params`: proposals, specs, tasks |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | Documentation and license |

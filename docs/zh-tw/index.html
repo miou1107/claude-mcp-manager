@@ -31,7 +31,7 @@
   "inLanguage": "zh-Hant-TW",
   "description": "Claude 桌面版 MCP 一鍵安裝，免改設定檔，沒有安裝 MCP 的權限也能用。免費開源。",
   "url": "https://miou1107.github.io/claude-mcp-manager/zh-tw/",
-  "downloadUrl": "https://github.com/miou1107/claude-mcp-manager/releases",
+  "downloadUrl": "https://miou1107.github.io/claude-mcp-manager/zh-tw/#download",
   "license": "https://opensource.org/licenses/MIT",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
@@ -415,6 +415,42 @@
     color: var(--muted);
   }
   .box .note strong { color: var(--text); }
+  .install .grid > .box { min-width: 0; }   /* let the long command scroll instead of widening the box */
+  .cmd {
+    margin: 0 0 22px;
+    padding: 16px;
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+  }
+  .cmd-title { font-size: 15px; font-weight: 700; color: var(--text); margin: 0 0 4px; }
+  .cmd-steps { margin: 8px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--text); }
+  .cmd-steps li + li { margin-top: 10px; }
+  .cmd-steps .cmd-row { margin-top: 8px; }
+  .cmd-row { display: flex; gap: 8px; align-items: stretch; }
+  .cmd-row code {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    padding: 10px 12px;
+    background: var(--ink);
+    color: var(--ink-text);
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .cmd-row button {
+    flex: none;
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--soft);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .cmd-row button:hover { border-color: var(--brand); color: var(--brand); }
   .releases-link {
     display: inline-block;
     margin-top: 32px;
@@ -530,7 +566,7 @@
         <a href="../index.html" hreflang="en" lang="en">English</a>
         <a class="active" href="index.html" hreflang="zh-Hant-TW" lang="zh-Hant-TW" aria-current="page">繁體中文</a>
       </span>
-      <a class="cta" href="#download">下載</a>
+      <a class="cta" href="#download">安裝</a>
     </nav>
   </div>
 </header>
@@ -543,8 +579,8 @@
     <h1>Claude 桌面版 MCP 市集<br>點一下就安裝</h1>
     <p class="lead">Claude 桌面版 MCP 一鍵安裝，免改設定檔，沒有安裝 MCP 的權限也能用，讓外部工具直接接進對話。</p>
     <div class="buttons">
-      <a class="btn primary" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-mac-arm64.zip">下載 macOS 版</a>
-      <a class="btn" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-win-x64.exe">下載 Windows 版</a>
+      <a class="btn primary" href="#download">安裝 macOS 版</a>
+      <a class="btn" href="#download">安裝 Windows 版</a>
     </div>
     <p class="meta">免費、MIT 開源 · 支援 Apple Silicon Mac 與 Windows 10/11（64 位元）</p>
   </div>
@@ -618,12 +654,12 @@
     <div class="steps">
       <div class="step">
         <b>步驟 01</b>
-        <h3>下載並打開</h3>
-        <p>第一次啟動時通過系統安全提示一次。程式會自動複製到帳號下的固定資料夾，原本下載的檔案可以直接刪掉。</p>
+        <h3>安裝 MCP Manager</h3>
+        <p>Mac 開啟終端機、Windows 開啟 PowerShell，貼上安裝指令後按 Enter。看到「安裝完成」視窗後按「開啟網頁」，瀏覽器會打開管理頁。</p>
       </div>
       <div class="step">
         <b>步驟 02</b>
-        <h3>從市集安裝</h3>
+        <h3>從市集安裝 MCP</h3>
         <p>在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的服務，按「自訂安裝」填入名稱與網址。</p>
       </div>
       <div class="step">
@@ -637,7 +673,7 @@
 
 <section class="install" id="download">
   <div class="wrap">
-    <h2>免費下載</h2>
+    <h2>免費安裝</h2>
     <p class="sub">MIT 開源免費。有新版時會在背景通過簽章驗證後自動更新，管理頁左下角也會出現「更新」按鈕，原本裝好的 MCP 不受影響。</p>
     <div class="grid">
       <div class="box">
@@ -645,18 +681,32 @@
           <h3>macOS</h3>
           <span class="badge">Apple Silicon 專用</span>
         </div>
-        <p class="desc">解壓縮後打開「Claude MCP Manager」就能用。目前尚未支援 Intel Mac。</p>
-        <a class="btn primary" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-mac-arm64.zip">下載 macOS 版</a>
-        <p class="note"><strong>首次開啟提醒：</strong>程式尚未做程式碼簽署，第一次打開若看到無法驗證開發者的提示，請到 系統設定 &gt; 隱私權與安全性 &gt;「強制打開」。後續自動更新不會再跳出提示。</p>
+        <div class="cmd">
+          <p class="cmd-title">指令安裝</p>
+          <ol class="cmd-steps">
+            <li>按 Command＋空白鍵，輸入「終端機」後按 Enter</li>
+            <li>複製指令，貼到終端機後按 Enter
+              <div class="cmd-row"><code>curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash</code><button type="button" data-copy="curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash">複製</button></div>
+            </li>
+            <li>看到「安裝完成」視窗後按「開啟網頁」</li>
+          </ol>
+        </div>
       </div>
       <div class="box">
         <div class="box-head">
           <h3>Windows</h3>
           <span class="badge">Windows 10/11 · 64 位元</span>
         </div>
-        <p class="desc">下載執行檔直接打開就能用，沒有安裝精靈，也不需要系統管理員權限。</p>
-        <a class="btn primary" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-win-x64.exe">下載 Windows 版</a>
-        <p class="note"><strong>首次開啟提醒：</strong>程式尚未做程式碼簽署，第一次執行若看到「Windows 已保護您的電腦」，點「其他資訊」&gt;「仍要執行」。後續自動更新不會再跳出提示。</p>
+        <div class="cmd">
+          <p class="cmd-title">指令安裝</p>
+          <ol class="cmd-steps">
+            <li>按 Windows 鍵，輸入「PowerShell」後按 Enter</li>
+            <li>複製指令，貼到 PowerShell 後按 Enter
+              <div class="cmd-row"><code>irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex</code><button type="button" data-copy="irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex">複製</button></div>
+            </li>
+            <li>看到「安裝完成」視窗後按「開啟網頁」</li>
+          </ol>
+        </div>
       </div>
     </div>
     <a class="releases-link" href="https://github.com/miou1107/claude-mcp-manager/releases">到 GitHub 查看版本更新紀錄</a>
@@ -676,16 +726,12 @@
         <p>不在這裡管。帳號上的連接器要到 Claude 設定 >「連接器」管理，這個工具不會動到帳號連接器；Claude 內建的桌面擴充功能在頁面上只能查看，沒辦法從這裡移除。</p>
       </details>
       <details>
-        <summary>第一次打開會跳出系統安全警告嗎？</summary>
-        <p>會。程式目前還沒做程式碼簽署，第一次啟動時作業系統會先提醒。macOS 請到 系統設定 &gt; 隱私權與安全性 &gt;「強制打開」；Windows 看到「Windows 已保護您的電腦」時點「其他資訊」&gt;「仍要執行」。之後程式自己在背景更新時不會再跳警告。</p>
-      </details>
-      <details>
         <summary>Intel Mac 或舊版 Windows 能不能裝？</summary>
         <p>不行。macOS 目前只支援 Apple Silicon Mac，還沒支援 Intel 機型；Windows 需要 64 位元的 Windows 10 或 Windows 11。</p>
       </details>
       <details>
         <summary>需要系統管理員權限嗎？</summary>
-        <p>不用。沒有安裝精靈，第一次開啟時，程式會自動複製到使用者帳號下的固定資料夾，下載的檔案之後可以刪除。</p>
+        <p>不用。沒有安裝精靈，程式會安裝在使用者帳號下的固定資料夾。</p>
       </details>
       <details>
         <summary>設定檔、信箱或登入資料會被傳出去嗎？</summary>
@@ -722,5 +768,17 @@
     </div>
   </div>
 </footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    navigator.clipboard.writeText(b.dataset.copy).then(function () {
+      b.textContent = '已複製';
+      setTimeout(function () { b.textContent = '複製'; }, 1500);
+    }, function () {
+      getSelection().selectAllChildren(b.previousElementSibling);
+    });
+  });
+});
+</script>
 </body>
 </html>

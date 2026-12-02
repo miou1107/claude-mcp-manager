@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - **Signing in once connects every Claude window**: Claude starts the same remote server several times at once (for the chat and for Cowork and Code sessions). When the server needed a sign-in, each copy opened its own sign-in page, and every copy after the first stopped at once with "this server needs you to sign in", even while the first sign-in page was still open. Now only the first copy opens the browser; the others wait up to five minutes for that sign-in and then connect with it. If Claude closes the first copy while its sign-in page is open, the next copy opens a new sign-in page instead of waiting out the five minutes. A copy that starts just after a sign-in finished uses it right away.
+- **Install with one command**: the homepage and README now show one install command per system instead of download links. On a Mac, open Terminal and paste `curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash`; on Windows, open PowerShell and paste `irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex`. The command downloads the latest release, checks it against the release's SHA256SUMS and opens it, and the Installed window appears. The Mac app is placed in `~/Applications`; on Windows the program is added to the Start menu.
 
 ## [0.1.10] - 2026-12-02
 
