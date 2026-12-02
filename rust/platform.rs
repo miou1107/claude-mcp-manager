@@ -190,3 +190,36 @@ pub fn installed_executable() -> PathBuf {
 pub fn installed_bundle() -> PathBuf {
     install_dir().join(format!("{MAC_APP_NAME}.app"))
 }
+
+// A windowed Windows program has no console. When a diagnostic command is typed in a terminal, borrow
+// that terminal so its output shows up; output already sent to a pipe or file is left alone.
+#[cfg(windows)]
+pub fn attach_parent_console() {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetStdHandle(n: u32) -> isize;
+        fn AttachConsole(pid: u32) -> i32;
+    }
+    const STD_OUTPUT_HANDLE: u32 = -11i32 as u32;
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    unsafe {
+        let h = GetStdHandle(STD_OUTPUT_HANDLE);
+        if h == 0 || h == -1 {
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn attach_parent_console() {}
+
+// Windows: start a console helper (PowerShell, cmd) without flashing a terminal window.
+pub fn hide_window(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}

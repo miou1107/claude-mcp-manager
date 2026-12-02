@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **No terminal window on Windows**: opening the manager on Windows left a black terminal window open for as long as the page was in use, and restarting Claude from the page flashed another one. The manager now opens only the browser page. Typing `claude-mcp-manager --version` or `selfcheck` in a terminal still prints the result there.
 - **Homepage and README show the app itself**: the homepage (English and Traditional Chinese) and the README now show screenshots of the marketplace, custom install, the installed-server status and the account picker beside each feature, instead of number cards. The answers about what the app connects to and about files on this computer now match what the app does.
 
 ## [0.1.9] - 2026-12-02

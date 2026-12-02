@@ -11,7 +11,7 @@ const WIN_DESKTOP: &str = "AnthropicClaude|WindowsApps";
 
 #[cfg(target_os = "windows")]
 fn powershell(cmd: &str) -> Option<String> {
-    let out = Command::new("powershell.exe")
+    let out = crate::platform::hide_window(&mut Command::new("powershell.exe"))
         .args(["-NoProfile", "-Command", cmd])
         .output()
         .ok()?;
