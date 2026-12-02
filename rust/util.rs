@@ -3,9 +3,75 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
-// Logs go to stderr: in bridge mode stdout carries JSON-RPC only.
+// Logs go to stderr (in bridge mode stdout carries JSON-RPC only) and to a log file in the install
+// folder, so a problem report can attach what happened even when nobody saw the terminal (on Windows
+// the program has no terminal at all).
 pub fn log(scope: &str, msg: &str) {
     let _ = writeln!(std::io::stderr(), "[claude-mcp-manager {scope}] {msg}");
+    append_log(&format!("{} [{scope}] {msg}", utc_now()));
+}
+
+const LOG_MAX_BYTES: u64 = 512 * 1024;
+
+pub fn log_path() -> std::path::PathBuf {
+    crate::platform::install_dir().join("logs").join("claude-mcp-manager.log")
+}
+
+fn append_log(line: &str) {
+    // Unit tests must not write into the real install folder.
+    if cfg!(test) {
+        return;
+    }
+    let path = log_path();
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    // Keep one older file so the log never grows without bound.
+    if std::fs::metadata(&path).map(|m| m.len() > LOG_MAX_BYTES).unwrap_or(false) {
+        let _ = std::fs::rename(&path, path.with_extension("1.log"));
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).append(true);
+    // The log can hold sign-in addresses; only the owner may read it.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    if let Ok(mut f) = options.open(&path) {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+// The last `max_lines` lines of the log (older file first), for a problem report.
+pub fn log_tail(max_lines: usize) -> String {
+    let path = log_path();
+    let mut text = std::fs::read_to_string(path.with_extension("1.log")).unwrap_or_default();
+    text.push_str(&std::fs::read_to_string(&path).unwrap_or_default());
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(max_lines)..].join("\n")
+}
+
+// Current time as 2026-12-02T08:30:00Z, without a date crate.
+pub fn utc_now() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    format_utc(secs)
+}
+
+pub fn format_utc(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    // Civil-from-days (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
 // Writes a file readable only by the owner where the OS supports it.
@@ -57,4 +123,16 @@ pub fn http_agent(connect: std::time::Duration) -> ureq::Agent {
         b = b.tls_connector(std::sync::Arc::new(connector));
     }
     b.build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_utc;
+
+    #[test]
+    fn utc_dates_are_formatted() {
+        assert_eq!(format_utc(0), "1970-01-01T00:00:00Z");
+        assert_eq!(format_utc(951_782_400), "2000-02-29T00:00:00Z");
+        assert_eq!(format_utc(1_796_197_722), "2026-12-02T07:48:42Z");
+    }
 }

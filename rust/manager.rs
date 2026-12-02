@@ -92,9 +92,16 @@ pub fn run_manager() {
         std::process::exit(0);
     }
 
+    // Opening the downloaded copy again copies it over an installed copy of the same version; that
+    // is not a new install, so it gets no Installed window and no first-run steps.
+    let had = install::installed_version(&install_dir());
+    let mut just_installed = false;
     match install::self_install(version::VERSION) {
         install::InstallResult::Error(e) => util::log("manager", &format!("install error: {e}")),
-        install::InstallResult::Installed(p) => util::log("manager", &format!("installed into {}", p.display())),
+        install::InstallResult::Installed(p) => {
+            util::log("manager", &format!("installed into {}", p.display()));
+            just_installed = had.as_deref() != Some(version::VERSION);
+        }
         // A copy kept in Applications or Downloads stays at the version it was downloaded as,
         // while the installed copy updates itself. Open the installed (newer) copy instead, so
         // the user always sees the latest page.
@@ -104,6 +111,12 @@ pub fn run_manager() {
             }
         }
         _ => {}
+    }
+
+    // Say what happens next before the browser opens. It waits for the person, so it comes before
+    // the idle clock starts.
+    if just_installed {
+        crate::notice::install_complete();
     }
 
     let token = random_token();
@@ -125,7 +138,12 @@ pub fn run_manager() {
         &serde_json::json!({ "port": port, "token": token, "pid": std::process::id() }).to_string(),
     );
 
-    let url = format!("http://127.0.0.1:{port}/?t={token}");
+    // Right after installing, the page shows its first-run steps.
+    let url = if just_installed {
+        format!("http://127.0.0.1:{port}/?t={token}&welcome=1")
+    } else {
+        format!("http://127.0.0.1:{port}/?t={token}")
+    };
     util::log("manager", &format!("page at http://127.0.0.1:{port}/"));
     if std::env::var("CMM_NO_BROWSER").is_err() {
         util::open_browser(&url);

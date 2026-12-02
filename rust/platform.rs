@@ -223,3 +223,20 @@ pub fn hide_window(cmd: &mut std::process::Command) -> &mut std::process::Comman
     }
     cmd
 }
+
+// Operating system version for problem reports, e.g. "15.6" on macOS or "10.0.26100.4349" on Windows.
+pub fn os_version() -> String {
+    let out = if cfg!(target_os = "macos") {
+        std::process::Command::new("sw_vers").arg("-productVersion").output()
+    } else if cfg!(target_os = "windows") {
+        hide_window(&mut std::process::Command::new("cmd")).args(["/C", "ver"]).output()
+    } else {
+        std::process::Command::new("uname").arg("-r").output()
+    };
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    // Windows prints "Microsoft Windows [Version 10.0.26100.4349]"; keep the number.
+    match (text.rfind("Version "), text.rfind(']')) {
+        (Some(a), Some(b)) if b > a + 8 => text[a + 8..b].to_string(),
+        _ => text,
+    }
+}

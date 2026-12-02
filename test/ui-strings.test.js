@@ -19,6 +19,11 @@ const APPROVED_ADDITIONS = [
   "版本更新", "更新中…", "已更新至 v0.1.2，重新啟動 Claude 後生效",
   // Label for MCP servers that run as a local program, approved with the first prototype.
   "本機程式",
+  // Welcome steps and problem report, prototype approved by the owner on 2026-12-02.
+  "歡迎使用 MCP 管理", "完成以下三個步驟，即可在 Claude 使用 MCP",
+  "安裝需要的 MCP", "在清單上點「安裝」", "重新開啟 Claude", "重新開啟後，才能使用新的 MCP",
+  "在對話中直接使用", "首次使用需登入對應服務的帳號", "例：用 OPS 查上個月的營收", "開始使用",
+  "回報問題", "例：安裝 OPS 後顯示「有問題」", "送出時會附上作業系統、工具版本與錯誤紀錄", "送出", "已送出回報",
 ];
 const approved = (p) => prototype.includes(p) || APPROVED_ADDITIONS.some((a) => a.includes(p));
 

@@ -38,7 +38,8 @@ Updates downloaded by the program itself do not show this warning again.
 
 ## Using it
 
-1. Open the app. Your browser shows the manager page.
+1. Open the app. The first time, an **Installed** window says the browser will open the manager page;
+   click **Open page**. The page starts with three steps: install, reopen Claude, use it in a chat.
 2. **Browse MCP servers** lists ready-made servers: a **Recommended** list at the top and other public
    services below. Click **Install** next to one. For a server that is not listed, click
    **Custom install** and enter a name and its `https://` URL.
@@ -62,6 +63,11 @@ When you are done, close the tab; the program stops on its own a few minutes lat
   build time; a build without it, or a list that cannot be fetched, shows no recommendations. Each item
   needs `name` and an `https://` `url`; `id`, `docs`, `icon`, `needsSignIn` and `desc.zh` / `desc.en`
   are optional, and items without a URL are not shown.
+- **Report a problem** (under the side panel): sends what you type to the maintainer, who receives it
+  as a GitHub issue together with the operating system, the app version, the installed server names,
+  the self-check results and the end of the program's log. Account emails are not sent, every web
+  address is cut down to its host name, and your home folder is shown as `~`. The log itself stays in `logs/` under the install
+  folder. Builds made without a report address hide the button.
 - Account connectors (Gmail, Drive, custom connectors) live on your Claude account, not on this
   computer; manage them in Claude Settings > Connectors.
 
@@ -151,7 +157,17 @@ CMM_BRIDGE_BIN="$PWD/dist/Claude MCP Manager.app/Contents/MacOS/claude-mcp-manag
 ```
 
 Environment variables for tests only: `CMM_TEST_CONFIG_DIR`, `CMM_TEST_INSTALL_DIR`,
-`CMM_TEST_BROWSER`, `CMM_TEST_APP_NAME`, `CMM_NO_BROWSER`, `CMM_NO_UPDATE`.
+`CMM_TEST_BROWSER`, `CMM_TEST_APP_NAME`, `CMM_NO_BROWSER`, `CMM_NO_UPDATE`, `CMM_NO_NOTICE`
+(no Installed window), `CMM_REPORT_URL` (relay address, `http://127.0.0.1` allowed).
+
+Problem-report relay (maintainer): run `relay/` on a host with HTTPS in front of it, then set the
+`CMM_REPORT_URL` secret to its `/report` address.
+
+```bash
+cd relay
+export GITHUB_TOKEN=<token with Issues write> REPO=<owner/name>
+docker compose build --no-cache relay && docker compose up -d --force-recreate relay   # listens on 127.0.0.1:8787
+```
 
 Releasing (maintainer, on the machine that holds the signing key):
 
@@ -176,8 +192,9 @@ Claude MCP Manager 讓 Claude 桌面版從 MCP 市集一鍵安裝，也能填網
 
 1. Mac 下載 `claude-mcp-manager-mac-arm64.zip`，解壓縮後打開 Claude MCP Manager；Windows 下載 `claude-mcp-manager-win-x64.exe` 後直接執行。
 2. 第一次打開時，Mac 會顯示無法驗證開發者，到「系統設定 > 隱私權與安全性」按「強制打開」；Windows 會顯示「Windows 已保護您的電腦」，按「其他資訊 > 仍要執行」。
-3. 瀏覽器打開管理頁後，在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的服務，按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
+3. 第一次打開會先跳出「安裝完成」視窗，按「開啟網頁」後，瀏覽器會開啟管理網頁。接著在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的服務，按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
 4. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。「已安裝的MCP」會標出每個 MCP 是正常、需要登入還是有問題。
+5. 遇到問題時，按左側下方的「回報問題」寫下狀況，送出時會附上作業系統、工具版本與錯誤紀錄。
 
 之後有新版會在背景自動更新，不用重新下載。
 

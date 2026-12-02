@@ -1455,6 +1455,30 @@ select:focus-visible {
 .btn.btn-remove { background: var(--surface); border-color: var(--danger-border); color: var(--danger-fg); }
 .btn.btn-remove:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger-fg); }
 </style>
+<style>
+/* Install-complete welcome and problem report, prototype approved by the owner on 2026-12-02.
+   Kept apart from the block above, which must stay identical to the marketplace prototype. */
+.rail-foot-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.welcome { gap: 18px; padding: 26px 24px 22px; }
+.welcome-head { display: grid; gap: 6px; justify-items: center; text-align: center; }
+.welcome-check { width: 46px; height: 46px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.welcome-check svg { width: 24px; height: 24px; }
+.welcome-head .modal-title { margin-top: 6px; font-size: 20px; text-wrap: balance; }
+.welcome-head p { margin: 0; color: var(--fg-muted); font-size: 14px; }
+.welcome-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.welcome-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+.welcome-num { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--accent); color: var(--accent); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+.welcome-step { min-width: 0; display: grid; gap: 3px; }
+.welcome-step b { font-size: 15px; }
+.welcome-step span { color: var(--fg-muted); font-size: 13.5px; }
+.welcome-eg { justify-self: start; margin-top: 4px; background: var(--ops-soft); color: var(--ops-soft-fg); border-radius: 8px; padding: 6px 10px; font-size: 13.5px; }
+.welcome .btn-primary { width: 100%; padding: 10px; font-size: 15px; }
+.report-text { font: inherit; font-size: 14px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-subtle); color: var(--fg); resize: vertical; min-height: 96px; }
+.report-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.report-note { color: var(--fg-muted); font-size: 13px; }
+#reportError:empty { display: none; }
+.report-sent { color: var(--ok-fg); font-weight: 600; text-align: center; }
+</style>
 </head>
 <body>
 <div class="app-shell">
@@ -1477,7 +1501,10 @@ select:focus-visible {
 
       <div class="rail-foot rail-foot-mobile">
         <span class="version-text" data-version></span>
-        <button type="button" class="update-btn" data-update-btn hidden></button>
+        <span class="rail-foot-actions">
+          <button type="button" class="btn btn-sm" data-report-btn data-i18n="reportBtn" hidden></button>
+          <button type="button" class="update-btn" data-update-btn hidden></button>
+        </span>
       </div>
     </div>
 
@@ -1515,7 +1542,10 @@ select:focus-visible {
 
     <div class="rail-foot rail-foot-desktop">
       <span class="version-text" data-version></span>
-      <button type="button" class="update-btn" data-update-btn hidden></button>
+      <span class="rail-foot-actions">
+        <button type="button" class="btn btn-sm" data-report-btn data-i18n="reportBtn" hidden></button>
+        <button type="button" class="update-btn" data-update-btn hidden></button>
+      </span>
     </div>
   </aside>
 
@@ -1697,6 +1727,45 @@ select:focus-visible {
   </div>
 </div>
 
+<div id="welcomeDialogBackdrop" class="modal-backdrop" hidden>
+  <div class="modal welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeDialogTitle">
+    <div class="welcome-head">
+      <div class="welcome-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </div>
+      <h2 id="welcomeDialogTitle" class="modal-title" data-i18n="welcomeTitle"></h2>
+      <p data-i18n="welcomeSub"></p>
+    </div>
+    <ol class="welcome-steps">
+      <li><div class="welcome-num">1</div><div class="welcome-step"><b data-i18n="step1Title"></b><span data-i18n="step1Text"></span></div></li>
+      <li><div class="welcome-num">2</div><div class="welcome-step"><b data-i18n="step2Title"></b><span data-i18n="step2Text"></span></div></li>
+      <li><div class="welcome-num">3</div><div class="welcome-step"><b data-i18n="step3Title"></b><span data-i18n="step3Text"></span><div class="welcome-eg" data-i18n="step3Eg"></div></div></li>
+    </ol>
+    <button type="button" class="btn btn-primary" data-close-modal data-i18n="welcomeGo"></button>
+  </div>
+</div>
+
+<div id="reportDialogBackdrop" class="modal-backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="reportDialogTitle">
+    <div class="modal-head">
+      <h2 id="reportDialogTitle" class="modal-title" data-i18n="reportTitle"></h2>
+      <button type="button" class="icon-close" data-close-modal data-i18n-aria="close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="15" height="15" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8"/>
+        </svg>
+      </button>
+    </div>
+    <textarea id="reportText" class="report-text" rows="4" data-i18n-ph="reportPh" aria-labelledby="reportDialogTitle"></textarea>
+    <span class="report-note" data-i18n="reportNote"></span>
+    <div id="reportError" class="field-error" aria-live="polite"></div>
+    <span id="reportSent" class="report-sent" role="status" data-i18n="reportSent" hidden></span>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-close-modal data-i18n="cancel"></button>
+      <button type="button" class="btn btn-primary" id="reportSendBtn" data-i18n="reportSend"></button>
+    </div>
+  </div>
+</div>
+
 <script>
 // Strings: zh is the approved marketplace prototype text plus additions the owner approved earlier;
 // en follows the same meaning.
@@ -1773,6 +1842,22 @@ const STR = {
     updating: "Updating...",
     upToDate: "Up to date",
     updatedTo: (v) => "Updated to v" + v,
+    welcomeTitle: "Welcome to MCP Manager",
+    welcomeSub: "Three steps to start using MCP in Claude",
+    step1Title: "Install the MCP servers you need",
+    step1Text: "Click Install in the list",
+    step2Title: "Reopen Claude",
+    step2Text: "New MCP servers work after Claude reopens",
+    step3Title: "Use them right in a chat",
+    step3Text: "The first time, sign in to the service's account",
+    step3Eg: "e.g. Use Notion to find last week's meeting notes",
+    welcomeGo: "Get started",
+    reportBtn: "Report a problem",
+    reportTitle: "Report a problem",
+    reportPh: "e.g. After installing Notion it shows Problem",
+    reportNote: "Your operating system, the tool version and the error log are sent with it",
+    reportSend: "Send",
+    reportSent: "Report sent",
   },
   zh: {
     title: "MCP 管理",
@@ -1846,6 +1931,22 @@ const STR = {
     updating: "更新中...",
     upToDate: "已是最新",
     updatedTo: (v) => "已更新至 v" + v,
+    welcomeTitle: "歡迎使用 MCP 管理",
+    welcomeSub: "完成以下三個步驟，即可在 Claude 使用 MCP",
+    step1Title: "安裝需要的 MCP",
+    step1Text: "在清單上點「安裝」",
+    step2Title: "重新開啟 Claude",
+    step2Text: "重新開啟後，才能使用新的 MCP",
+    step3Title: "在對話中直接使用",
+    step3Text: "首次使用需登入對應服務的帳號",
+    step3Eg: "例：用 OPS 查上個月的營收",
+    welcomeGo: "開始使用",
+    reportBtn: "回報問題",
+    reportTitle: "回報問題",
+    reportPh: "例：安裝 OPS 後顯示「有問題」",
+    reportNote: "送出時會附上作業系統、工具版本與錯誤紀錄",
+    reportSend: "送出",
+    reportSent: "已送出回報",
   },
 };
 const LANG = /^zh/i.test(navigator.language || "") ? "zh" : "en";
@@ -1887,6 +1988,8 @@ const PUBLIC_CATALOG = [
 
 const $ = (id) => document.getElementById(id);
 // The session token arrives in the address; keep it for reloads but take it out of the address bar.
+// welcome=1 marks the first page the program opens right after installing itself.
+const WELCOME = new URLSearchParams(location.search).get("welcome") === "1";
 const TOKEN = new URLSearchParams(location.search).get("t") || sessionStorage.getItem("cmm-token") || "";
 if (TOKEN) sessionStorage.setItem("cmm-token", TOKEN);
 if (location.search) history.replaceState(null, "", location.pathname);
@@ -2164,6 +2267,7 @@ function renderAll() { renderNav(); renderExplore(); renderInstalled(); }
 async function load() {
   const data = await api("GET", "/api/state");
   state.profiles = data.profiles || [];
+  document.querySelectorAll("[data-report-btn]").forEach((b) => { b.hidden = !data.report; });
   if (!state.profiles.some((p) => p.name === state.profile)) state.profile = state.profiles[0] && state.profiles[0].name;
   renderProfiles();
   renderAll();
@@ -2240,7 +2344,7 @@ function openForm(mode, entry, trigger) {
 }
 function closeModals() {
   if (!state.modal) return;
-  ["mcpDialogBackdrop", "restartDialogBackdrop", "removeDialogBackdrop"].forEach((id) => { $(id).hidden = true; });
+  ["mcpDialogBackdrop", "restartDialogBackdrop", "removeDialogBackdrop", "welcomeDialogBackdrop", "reportDialogBackdrop"].forEach((id) => { $(id).hidden = true; });
   state.modal = null;
   state.editing = null;
   if (state.lastTrigger && typeof state.lastTrigger.focus === "function") state.lastTrigger.focus();
@@ -2342,7 +2446,7 @@ $("searchClearBtn").addEventListener("click", () => {
 $("viewCheckBtn").addEventListener("click", runSelfCheck);
 ["listCustomBtn", "emptyCustomBtn"].forEach((id) => $(id).addEventListener("click", (e) => openForm("add", null, e.currentTarget)));
 document.querySelectorAll("[data-close-modal]").forEach((b) => b.addEventListener("click", closeModals));
-["mcpDialogBackdrop", "restartDialogBackdrop", "removeDialogBackdrop"].forEach((id) => {
+["mcpDialogBackdrop", "restartDialogBackdrop", "removeDialogBackdrop", "welcomeDialogBackdrop", "reportDialogBackdrop"].forEach((id) => {
   $(id).addEventListener("click", (e) => { if (e.target === $(id)) closeModals(); });
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.modal) { e.preventDefault(); closeModals(); } });
@@ -2394,6 +2498,38 @@ document.querySelectorAll("[data-update-btn]").forEach((b) => b.addEventListener
     waitForUpdate();
   } catch (err) { b.disabled = false; showError(err); }
 }));
+
+// Problem report: the program adds the system details and the log, then passes it on.
+document.querySelectorAll("[data-report-btn]").forEach((b) => b.addEventListener("click", () => {
+  closeModals();
+  state.modal = "report";
+  state.lastTrigger = b;
+  $("reportError").textContent = "";
+  $("reportSent").hidden = true;
+  $("reportSendBtn").disabled = false;
+  $("reportDialogBackdrop").hidden = false;
+  $("reportText").focus();
+}));
+$("reportSendBtn").addEventListener("click", async () => {
+  const message = $("reportText").value.trim();
+  if (!message) { $("reportText").focus(); return; }
+  $("reportError").textContent = "";
+  $("reportSendBtn").disabled = true;
+  try {
+    await api("POST", "/api/report", { message });
+    $("reportText").value = "";
+    $("reportSent").hidden = false;
+    setTimeout(() => { if (state.modal === "report") closeModals(); }, 1500);
+  } catch {
+    $("reportSendBtn").disabled = false;
+    $("reportError").textContent = T("errorGeneric");
+  }
+});
+if (WELCOME) {
+  state.modal = "welcome";
+  $("welcomeDialogBackdrop").hidden = false;
+  $("welcomeDialogBackdrop").querySelector(".btn-primary").focus();
+}
 
 // Keeps the local program running while this page is open.
 const beat = () => fetch("/api/heartbeat", { method: "POST", headers: { "x-cmm-token": TOKEN } }).catch(() => {});
