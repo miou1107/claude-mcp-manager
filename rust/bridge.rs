@@ -154,7 +154,8 @@ impl Remote {
             }
             Err(ureq::Error::Status(401, resp)) => {
                 let rm = www_authenticate_resource(&resp);
-                match self.oauth.authorize(rm.as_deref()) {
+                let rejected = self.token.lock().unwrap().clone();
+                match self.oauth.authorize(rm.as_deref(), rejected.as_deref()) {
                     Some(tok) => {
                         *self.token.lock().unwrap() = Some(tok);
                         match self.post(init_body) {
@@ -403,7 +404,8 @@ impl Remote {
             }
             Err(ureq::Error::Status(401, resp)) => {
                 let rm = www_authenticate_resource(&resp);
-                match self.oauth.authorize(rm.as_deref()) {
+                let rejected = self.token.lock().unwrap().clone();
+                match self.oauth.authorize(rm.as_deref(), rejected.as_deref()) {
                     Some(tok) => {
                         *self.token.lock().unwrap() = Some(tok);
                         match self.post(&msg.to_string()) {
