@@ -134,7 +134,8 @@ The manager page shows the installed version under its title. When this reposito
 Release is newer, an **Update** button appears next to it; pressing it installs the release, and the
 page then offers to restart Claude. Opening the page never installs anything by itself.
 
-Bridges started by Claude also check at most once a day and install a newer version in the background.
+Bridges started by Claude also check at most once an hour (also while Claude stays open) and install a
+newer version in the background.
 The copy the install command put in `~/Applications` (macOS) or your temp folder (Windows) is not replaced; when you open it later and the installed copy is newer, it
 opens the installed copy's page instead, so you always see the latest version.
 Either way, a release is installed in place only when:

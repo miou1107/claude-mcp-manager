@@ -150,7 +150,7 @@ pub fn run_manager() {
     }
 
     // Look up the latest release for the page; installing it is the user's choice (the update
-    // button). Bridges started by Claude still update by themselves once a day.
+    // button). Bridges started by Claude still update by themselves (at most once an hour).
     let update = Arc::new(Mutex::new(server::UpdateState::default()));
     if std::env::var("CMM_NO_UPDATE").is_err() {
         let shared = update.clone();
