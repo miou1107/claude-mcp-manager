@@ -62,7 +62,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
 | `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server; refresh-token renewal |
 | `rust/claude_app.rs` | Quit and reopen Claude Desktop |
-| `rust/install.rs` | Copy the program into the install folder; Windows swap |
+| `rust/install.rs` | Copy the program into the install folder; Windows swap; once per version, repairs the Start menu shortcut icon |
 | `rust/updater.rs` | GitHub Releases check (at most hourly per computer), Ed25519 signature and checksum verification, in-place swap |
 | `rust/selfcheck.rs` | After-install checks: installed, config found, each server reachable or needs sign-in |
 | `rust/release_key.rs` | Public key that release checksum lists must be signed with |

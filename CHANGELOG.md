@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **The Start menu shows the icon after an update**: Windows keeps the icon it first saw for a Start menu shortcut, so a shortcut made before the program had an icon kept the default icon even after updating to a version that has one. The first start of each new version now re-saves the Start menu shortcut with the program's icon and refreshes the Windows icon cache, once per version. The install command also names the icon when it makes the shortcut.
 ## [0.1.13] - 2026-12-03
 
 - **Signing in lasts**: a server sign-in such as OPS ends after about an hour, and Claude then opened the sign-in page again. The bridge now renews the sign-in in the background with the renewal token the server gave at sign-in, so the page opens only when the server refuses the renewal. Bridges renew one at a time, and a renewal token the server refuses is not tried again.
