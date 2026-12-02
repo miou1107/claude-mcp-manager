@@ -4,7 +4,7 @@
 # binary small and avoids a C crypto crate.
 [package]
 name = "claude-mcp-manager"
-version = "0.1.11"
+version = "0.1.12"
 edition = "2021"
 rust-version = "1.74"
 
