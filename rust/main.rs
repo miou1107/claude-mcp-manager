@@ -1,3 +1,6 @@
+// On Windows the program is built as a windowed app, so double-clicking it (or Claude starting the
+// bridge) opens no terminal window. Claude still talks to the bridge through the pipes it hands over.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 // Claude MCP Manager: one executable, two modes.
 //   (no arguments)  the manager page: install self, start the local page, open the browser
 //   bridge <url>    stdio MCP server that forwards to a remote MCP server (started by Claude)
@@ -21,6 +24,10 @@ mod version;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("-psn_")).collect();
+
+    if matches!(args.first().map(|s| s.as_str()), Some("--version" | "-v" | "profiles" | "selfcheck")) {
+        platform::attach_parent_console();
+    }
 
     match args.first().map(|s| s.as_str()) {
         Some("--version") | Some("-v") => {

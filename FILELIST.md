@@ -52,7 +52,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage, then IndexedDB |
 | `rust/leveldb.rs` | Read-only LevelDB reader (log and snappy-compressed table files) |
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; backups |
-| `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows |
+| `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows; hides helper windows on Windows |
 | `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE) |
 | `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) |
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
