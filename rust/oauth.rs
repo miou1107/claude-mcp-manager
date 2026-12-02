@@ -31,9 +31,16 @@ pub struct OAuth {
 }
 
 impl OAuth {
-    pub fn new(server_url: &str, install_dir: &Path) -> Self {
+    // `profile` is the Claude profile the entry belongs to, so two profiles that use the same server
+    // keep separate sign-ins. Entries written before profile ids existed pass None and keep the file
+    // and port they always had.
+    pub fn new(server_url: &str, profile: Option<&str>, install_dir: &Path) -> Self {
         let hash = {
             let mut h = Sha256::new();
+            if let Some(p) = profile {
+                h.update(p.as_bytes());
+                h.update(b"\n");
+            }
             h.update(server_url.as_bytes());
             h.finalize()
         };
@@ -501,7 +508,7 @@ mod tests {
     fn temp_oauth(tag: &str) -> (OAuth, PathBuf) {
         let dir = std::env::temp_dir().join(format!("cmm-oauth-{tag}-{}-{}", std::process::id(), rand_hex(4)));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut o = OAuth::new(&format!("http://127.0.0.1:9/{tag}/{}", rand_hex(4)), &dir);
+        let mut o = OAuth::new(&format!("http://127.0.0.1:9/{tag}/{}", rand_hex(4)), None, &dir);
         o.wait = Duration::from_secs(5);
         (o, dir)
     }
@@ -581,6 +588,20 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(3), "took {:?}", started.elapsed());
         assert!(asked.load(std::sync::atomic::Ordering::SeqCst) > 0, "the waiting bridge ran the sign-in itself");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn two_claude_profiles_keep_separate_sign_ins_for_one_server() {
+        let dir = std::env::temp_dir().join("cmm-oauth-profiles");
+        let url = "https://ops.example/mcp";
+        let work = OAuth::new(url, Some("aaaaaaaaaaaa"), &dir);
+        let home = OAuth::new(url, Some("bbbbbbbbbbbb"), &dir);
+        assert_ne!(work.file, home.file);
+        // An entry written before profile ids keeps the file it always used: <sha256(url)[..16]>.json.
+        let old = OAuth::new(url, None, &dir);
+        let hex: String = Sha256::digest(url.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(old.file, dir.join("auth").join(format!("{}.json", &hex[..16])));
+        assert_ne!(old.file, work.file);
     }
 
     #[test]
