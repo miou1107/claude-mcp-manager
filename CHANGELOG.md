@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Signing in once connects every Claude window**: Claude starts the same remote server several times at once (for the chat and for Cowork and Code sessions). When the server needed a sign-in, each copy opened its own sign-in page, and every copy after the first stopped at once with "this server needs you to sign in", even while the first sign-in page was still open. Now only the first copy opens the browser; the others wait up to five minutes for that sign-in and then connect with it. If Claude closes the first copy while its sign-in page is open, the next copy opens a new sign-in page instead of waiting out the five minutes. A copy that starts just after a sign-in finished uses it right away.
+
 ## [0.1.10] - 2026-12-02
 
 - **Installed window and first steps**: right after the program installs itself, Mac and Windows show an "Installed" window that says the browser will open the manager page, where the MCP servers are installed. Clicking **Open page** opens it, and that first page lists three steps: install the MCP servers you need, reopen Claude, then use them in a chat.

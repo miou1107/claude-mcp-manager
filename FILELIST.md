@@ -57,7 +57,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE) |
 | `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) |
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
-| `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback |
+| `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback; one sign-in shared by every bridge for a server |
 | `rust/claude_app.rs` | Quit and reopen Claude Desktop |
 | `rust/install.rs` | Copy the program into the install folder; Windows swap |
 | `rust/updater.rs` | GitHub Releases check, Ed25519 signature and checksum verification, in-place swap |

@@ -28,6 +28,14 @@ with mode 600 and reuse and refresh them on later starts.
 - **WHEN** valid tokens are stored for the URL
 - **THEN** the bridge connects without opening the browser
 
+#### Scenario: Several bridges for one server start at once
+- **WHEN** Claude starts more than one bridge for the same URL and the server needs a sign-in
+- **THEN** only the bridge that holds the callback port registers and opens the browser
+- **AND** the others wait up to five minutes for the tokens it stores and then connect with them,
+  instead of reporting that the server needs a sign-in
+- **AND** when that bridge stops before the sign-in finishes, the next waiting bridge takes the port
+  and opens the browser itself
+
 ### Requirement: Clean stdout
 The bridge SHALL write nothing but JSON-RPC to stdout; logs go to stderr.
 

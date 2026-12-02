@@ -27,6 +27,7 @@ pub struct OAuth {
     file: PathBuf,
     port: u16,
     server_url: String,
+    wait: Duration, // how long a sign-in may take, in this bridge or in another one
 }
 
 impl OAuth {
@@ -44,6 +45,7 @@ impl OAuth {
             file,
             port,
             server_url: server_url.to_string(),
+            wait: Duration::from_secs(WAIT_SECS),
         }
     }
 
@@ -170,8 +172,52 @@ impl OAuth {
         Some(client)
     }
 
-    // Runs the whole interactive flow and returns a fresh access token.
-    pub fn authorize(&self, resource_metadata: Option<&str>) -> Option<String> {
+    // A stored access token other than the one the server just refused.
+    fn token_other_than(&self, rejected: Option<&str>) -> Option<String> {
+        self.access_token().filter(|t| Some(t.as_str()) != rejected)
+    }
+
+    // Runs the whole interactive flow and returns a fresh access token. `rejected` is the token the
+    // server just refused, so a token another bridge saved since then is used instead.
+    //
+    // Claude starts several bridges for one server at the same time (the chat, Cowork and Code
+    // sessions). Only one can hold the callback port: that one signs in, and the others wait for the
+    // token it saves instead of failing at once with "needs you to sign in". A waiting bridge keeps
+    // trying the port, so when the signing-in bridge stops (Claude closed it, or its sign-in failed)
+    // the next one takes over rather than waiting out the full time.
+    pub fn authorize(&self, resource_metadata: Option<&str>, rejected: Option<&str>) -> Option<String> {
+        let until = std::time::Instant::now() + self.wait;
+        let mut waiting = false;
+        loop {
+            if let Some(tok) = self.token_other_than(rejected) {
+                if waiting {
+                    log("bridge", "signed in from another Claude window");
+                }
+                return Some(tok);
+            }
+            if let Ok(server) = tiny_http::Server::http(("127.0.0.1", self.port)) {
+                // A sign-in may have finished between the check above and taking the port.
+                if let Some(tok) = self.token_other_than(rejected) {
+                    return Some(tok);
+                }
+                return self.sign_in(server, resource_metadata);
+            }
+            if !waiting {
+                log("bridge", "the sign-in port is in use, most likely by another Claude window signing in to this server; waiting for it");
+                waiting = true;
+            }
+            if std::time::Instant::now() >= until {
+                log("bridge", "the sign-in in the other window was not completed");
+                return None;
+            }
+            sleep_ms(500);
+        }
+    }
+
+    // Signs in through the browser on the callback port `server` already holds. The port stays held
+    // until this returns, so no other bridge opens a second sign-in page while the code is exchanged.
+    fn sign_in(&self, server: tiny_http::Server, resource_metadata: Option<&str>) -> Option<String> {
+        let server = std::sync::Arc::new(server);
         let Some(ep) = self.discover(resource_metadata) else {
             log("bridge", "could not find the server's sign-in settings");
             return None;
@@ -188,17 +234,14 @@ impl OAuth {
 
         // Start the loopback callback listener before opening the browser.
         let (tx, rx) = mpsc::channel::<Option<String>>();
-        let port = self.port;
         let expected_state = state.clone();
+        let deadline = std::time::Instant::now() + self.wait;
+        let listener = server.clone();
         std::thread::spawn(move || {
-            let server = match tiny_http::Server::http(("127.0.0.1", port)) {
-                Ok(s) => s,
-                Err(_) => {
-                    let _ = tx.send(None);
-                    return;
-                }
-            };
-            while let Ok(Some(req)) = server.recv_timeout(Duration::from_secs(WAIT_SECS)) {
+            // A fixed deadline: stray requests (a favicon, an old page) must not keep the port longer.
+            while let Ok(Some(req)) =
+                listener.recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
+            {
                 let url = req.url().to_string();
                 if !url.starts_with(CALLBACK_PATH) {
                     let _ = req.respond(tiny_http::Response::from_string("").with_status_code(404));
@@ -245,7 +288,7 @@ impl OAuth {
             log("bridge", &format!("open this address to sign in: {auth_url}"));
         }
 
-        let code = rx.recv_timeout(Duration::from_secs(WAIT_SECS + 5)).ok()??;
+        let code = rx.recv_timeout(self.wait + Duration::from_secs(5)).ok()??;
 
         // Exchange the code for tokens. A client registered with a secret sends it the way it registered.
         let mut form = format!(
@@ -418,12 +461,6 @@ fn callback_page(ok: bool) -> String {
     )
 }
 
-// Keep sleep/import used even if the compiler cannot see a direct call in some cfg.
-#[allow(dead_code)]
-fn _keep() {
-    let _ = sleep_ms;
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -457,6 +494,80 @@ mod tests {
         assert!(client_still_usable(&posted, &secret_only, 2000));
         assert!(!client_still_usable(&expired, &secret_only, 2000));
         assert!(client_still_usable(&public, &[], 2000), "a server that lists no methods keeps the stored client");
+    }
+
+    // An OAuth for a fake server in a fresh temp folder. The server URL is unreachable on purpose:
+    // these tests must finish without any network call.
+    fn temp_oauth(tag: &str) -> (OAuth, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("cmm-oauth-{tag}-{}-{}", std::process::id(), rand_hex(4)));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut o = OAuth::new(&format!("http://127.0.0.1:9/{tag}/{}", rand_hex(4)), &dir);
+        o.wait = Duration::from_secs(5);
+        (o, dir)
+    }
+
+    // Plays the other bridge: holds a port the system picked, and points `o` at it.
+    fn hold_callback_port(o: &mut OAuth) -> std::net::TcpListener {
+        let held = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        o.port = held.local_addr().unwrap().port();
+        held
+    }
+
+    #[test]
+    fn a_second_bridge_waits_for_the_sign_in_another_bridge_has_open() {
+        // Claude starts several bridges for one server at once. The first holds the callback port while
+        // the browser is open; another one must wait for that sign-in, not fail on the spot.
+        let (mut o, dir) = temp_oauth("wait");
+        let _held = hold_callback_port(&mut o);
+        let file = o.file.clone();
+        let server_url = o.server_url.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(600));
+            let _ = std::fs::create_dir_all(file.parent().unwrap());
+            let data = json!({ "serverUrl": server_url, "tokens": { "access_token": "from-the-other-bridge" } });
+            std::fs::write(&file, data.to_string()).unwrap();
+        });
+        let started = std::time::Instant::now();
+        assert_eq!(o.authorize(None, None).as_deref(), Some("from-the-other-bridge"));
+        assert!(started.elapsed() < Duration::from_secs(4));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_sign_in_that_just_finished_elsewhere_is_used_without_opening_the_browser() {
+        let (o, dir) = temp_oauth("fresh");
+        o.write(json!({ "tokens": { "access_token": "new" } }));
+        assert_eq!(o.authorize(None, Some("old")).as_deref(), Some("new"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_wait_ends_when_the_other_sign_in_never_finishes() {
+        let (mut o, dir) = temp_oauth("timeout");
+        o.wait = Duration::from_millis(1500);
+        o.write(json!({ "tokens": { "access_token": "rejected" } }));
+        let _held = hold_callback_port(&mut o);
+        let started = std::time::Instant::now();
+        assert_eq!(o.authorize(None, Some("rejected")), None, "the rejected token is not handed back");
+        assert!(started.elapsed() < Duration::from_secs(4));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_wait_ends_when_the_bridge_that_was_signing_in_goes_away() {
+        // Claude closes a bridge it gave up on while its sign-in page is open. The bridges waiting
+        // for it must notice the free port and run the sign-in themselves, not wait the full time.
+        // Here that sign-in fails at once, because the test server address is unreachable.
+        let (mut o, dir) = temp_oauth("gone");
+        let held = hold_callback_port(&mut o);
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(600));
+            drop(held);
+        });
+        let started = std::time::Instant::now();
+        assert_eq!(o.authorize(None, None), None);
+        assert!(started.elapsed() < Duration::from_secs(3), "took {:?}", started.elapsed());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
