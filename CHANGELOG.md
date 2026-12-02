@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The account picker shows the account each Claude is signed in to now**: a Claude that had once been signed in to another account still showed that old email, because newer Claude builds stopped updating the place the manager read it from. The manager now reads the account Claude keeps for the current sign-in first, so the picker matches the email shown inside Claude. A leftover Claude folder that holds only a settings file and that Claude never opened, such as `Claude-3p`, is no longer listed. The picker's label now reads "My Claude account".
+
 ## [0.1.8] - 2026-12-02
 
 - **Newer Claude Code connects to servers like OPS**: Claude Code 2.1.3xx sends a discovery probe before it connects. A server that keeps a session, such as OPS, refuses that probe, and the bridge took the refusal as "cannot connect": Claude listed only the `connection_status` tool and calling it failed with "no initialize to replay". The bridge now answers the probe with "method not found" and lets the normal connection decide, so Claude lists the server's own tools again.

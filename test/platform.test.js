@@ -18,10 +18,12 @@ function tree(files) {
   return root;
 }
 
-test("macOS lists Claude and every Claude_* folder that holds a config", () => {
+test("macOS lists Claude and every Claude_* folder Claude has run in", () => {
   const home = tree([
     "Library/Application Support/Claude/claude_desktop_config.json",
     "Library/Application Support/Claude_Profile2/claude_desktop_config.json",
+    "Library/Application Support/Claude_Profile2/Local State",
+    "Library/Application Support/Claude-3p/claude_desktop_config.json",
     "Library/Application Support/Claude-Other/",
     "Library/Application Support/ClaudeBar/claude_desktop_config.json",
   ]);

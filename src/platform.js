@@ -28,10 +28,13 @@ function list(dir) {
   }
 }
 
-// "Claude" itself plus the extra folders an account switcher creates (Claude_Profile2, Claude-3p...).
+// "Claude" itself plus the extra folders an account switcher creates (Claude_Profile2...). An extra
+// folder counts only once Claude has run in it ("Local State" is written on first launch).
 function claudeDirsIn(base) {
   return list(base)
-    .filter((n) => n === "Claude" || (/^Claude[_-]/.test(n) && exists(path.join(base, n, "claude_desktop_config.json"))))
+    .filter((n) => n === "Claude" || (/^Claude[_-]/.test(n)
+      && exists(path.join(base, n, "claude_desktop_config.json"))
+      && exists(path.join(base, n, "Local State"))))
     .sort((a, b) => (a === "Claude" ? -1 : b === "Claude" ? 1 : a.localeCompare(b)))
     .map((n) => path.join(base, n));
 }

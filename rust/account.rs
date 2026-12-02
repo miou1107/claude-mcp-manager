@@ -3,9 +3,12 @@
 // can tell their profiles apart; nothing leaves the computer.
 //
 // Older Claude builds wrote the email into Local Storage under the analytics key `ajs_user_traits`.
-// Newer builds no longer do; the signed-in user record lives in IndexedDB instead, so we read there
-// as a fallback.
-use crate::leveldb::read_records;
+// Newer builds no longer update it, so in a folder that was once signed in to another account it
+// still names that old account. The current builds keep the signed-in account in IndexedDB: in the
+// app's saved query cache (a large value Chromium writes as a file in the ".indexeddb.blob" folder)
+// and sometimes in a record of the IndexedDB database itself. We read those first and only fall
+// back to Local Storage when neither has an account.
+use crate::leveldb::{read_records, snappy_decompress};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -192,8 +195,107 @@ fn read_account_indexeddb(profile_dir: &Path) -> Option<Account> {
     best.map(|(_, email)| Account { email })
 }
 
+// Large IndexedDB values live as files under e.g. "https_claude.ai_0.indexeddb.blob/1/a9/1a943".
+fn indexeddb_blob_files(profile_dir: &Path) -> Vec<(std::time::SystemTime, PathBuf)> {
+    fn walk(dir: &Path, depth: u32, out: &mut Vec<(std::time::SystemTime, PathBuf)>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in entries.filter_map(|e| e.ok()) {
+            let Ok(meta) = e.metadata() else { continue };
+            if meta.is_dir() {
+                if depth < 4 {
+                    walk(&e.path(), depth + 1, out);
+                }
+            } else if meta.len() <= 32 * 1024 * 1024 {
+                let modified = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+                out.push((modified, e.path()));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir(profile_dir.join("IndexedDB")) else {
+        return out;
+    };
+    for e in entries.filter_map(|e| e.ok()) {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.contains("claude.ai") && name.ends_with(".indexeddb.blob") && e.path().is_dir() {
+            walk(&e.path(), 0, &mut out);
+        }
+    }
+    out
+}
+
+// Chromium compresses a large IndexedDB value with snappy behind the header ff 11 02. A value with
+// that header that does not decompress is skipped: searching compressed bytes can find an address
+// whose end was stored as a back-reference, i.e. a cut-off email.
+fn decode_blob(buf: Vec<u8>) -> Option<Vec<u8>> {
+    if buf.starts_with(&[0xff, 0x11, 0x02]) {
+        return snappy_decompress(&buf[3..]);
+    }
+    Some(buf)
+}
+
+// A V8-serialized one-byte string at `pos`: tag '"', varint length, then exactly that many bytes.
+fn v8_string_at(buf: &[u8], pos: usize) -> Option<String> {
+    if buf.get(pos) != Some(&0x22) {
+        return None;
+    }
+    let mut len: usize = 0;
+    let mut i = pos + 1;
+    for shift in (0..35).step_by(7) {
+        let b = *buf.get(i)?;
+        i += 1;
+        len |= ((b & 0x7f) as usize) << shift;
+        if b & 0x80 == 0 {
+            let bytes = buf.get(i..i.checked_add(len)?)?;
+            return Some(bytes.iter().map(|&c| c as char).collect());
+        }
+    }
+    None
+}
+
+// In the saved query cache the signed-in user is the "account" object directly under a query's
+// "data" (the bootstrap answer). Other people (organization members, shared chats) appear elsewhere,
+// including member entries with their own "account" key, so we anchor on data -> account and take
+// the email_address string that follows it.
+fn account_email(buf: &[u8]) -> Option<String> {
+    const ANCHOR: &[u8] = b"\x22\x04data\x6f\x22\x07account";
+    for pos in positions_after(buf, ANCHOR) {
+        let end = (pos + 1024).min(buf.len());
+        for p in positions_after(&buf[pos..end], b"\x22\x0demail_address") {
+            if let Some(email) = v8_string_at(buf, pos + p) {
+                if is_email(&email) {
+                    return Some(email);
+                }
+            }
+        }
+    }
+    None
+}
+
+// The newest blob file that holds the account wins.
+fn read_account_indexeddb_blob(profile_dir: &Path) -> Option<Account> {
+    let mut files = indexeddb_blob_files(profile_dir);
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    for (_, path) in files {
+        let Ok(buf) = std::fs::read(&path) else {
+            continue;
+        };
+        let Some(plain) = decode_blob(buf) else {
+            continue;
+        };
+        if let Some(email) = account_email(&plain) {
+            return Some(Account { email });
+        }
+    }
+    None
+}
+
 pub fn read_account(profile_dir: &Path) -> Option<Account> {
-    read_account_local_storage(profile_dir).or_else(|| read_account_indexeddb(profile_dir))
+    read_account_indexeddb_blob(profile_dir)
+        .or_else(|| read_account_indexeddb(profile_dir))
+        .or_else(|| read_account_local_storage(profile_dir))
 }
 
 #[cfg(test)]
@@ -231,9 +333,38 @@ mod tests {
     }
 
     #[test]
+    fn account_email_takes_the_account_object_not_other_people() {
+        // A member entry with its own "account" key comes first; only data -> account counts.
+        let mut v = b"\x22\x07members\x41\x01\x6f\x22\x07account\x6f".to_vec();
+        v.extend_from_slice(b"\x22\x0demail_address\x22\x11other@example.com");
+        v.extend_from_slice(b"\x22\x04data\x6f\x22\x07account\x6f\x22\x04uuid\x22\x03abc");
+        v.extend_from_slice(b"\x22\x0demail_address\x22\x0eme@example.org");
+        assert_eq!(account_email(&v).as_deref(), Some("me@example.org"));
+    }
+
+    #[test]
+    fn account_email_reads_the_exact_string_length() {
+        // Length 46 is the byte '.', which a scan to the left of '@' would glue onto the address.
+        let email = "first.middle.lastname-department@example.co.uk";
+        assert_eq!(email.len(), 46);
+        let mut v = b"\x22\x04data\x6f\x22\x07account\x6f\x22\x0demail_address\x22".to_vec();
+        v.push(email.len() as u8);
+        v.extend_from_slice(email.as_bytes());
+        v.extend_from_slice(b"\x22\x09full_name");
+        assert_eq!(account_email(&v).as_deref(), Some(email));
+    }
+
+    #[test]
+    fn decode_blob_passes_uncompressed_values_through() {
+        assert_eq!(decode_blob(b"plain".to_vec()), Some(b"plain".to_vec()));
+        assert_eq!(decode_blob(vec![0xff, 0x11, 0x02, 0xff]), None);
+    }
+
+    #[test]
     fn rejects_trailing_dot_domain() {
         // A token that fails is_email must not be returned.
         let v = b"\x22\x05email\x22\x08bad@dot.".to_vec();
         assert_eq!(extract_email(&v), None);
     }
 }
+

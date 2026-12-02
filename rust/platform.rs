@@ -50,14 +50,18 @@ fn config_name() -> &'static str {
     "claude_desktop_config.json"
 }
 
-// "Claude" itself plus the extra folders an account switcher creates (Claude_Profile2, Claude-3p...).
+// "Claude" itself plus the extra folders an account switcher creates (Claude_Profile2...). An extra
+// folder counts only once Claude has run in it ("Local State" is written on first launch): a folder
+// that holds nothing but a config file, such as "Claude-3p" left behind by Claude's third-party
+// mode, is not an account the person signs in to.
 fn claude_dirs_in(base: &Path) -> Vec<PathBuf> {
     let mut names: Vec<String> = list(base)
         .into_iter()
         .filter(|n| {
             n == "Claude"
                 || ((n.starts_with("Claude_") || n.starts_with("Claude-"))
-                    && base.join(n).join(config_name()).exists())
+                    && base.join(n).join(config_name()).exists()
+                    && base.join(n).join("Local State").exists())
         })
         .collect();
     names.sort_by(|a, b| {
