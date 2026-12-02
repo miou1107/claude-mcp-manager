@@ -80,7 +80,9 @@ One executable, two modes:
 - `bridge <url> [--profile=<id>]`: what Claude starts for each URL entry. The profile id tells the
   Claude accounts on one computer apart, so each signs in to a server on its own. It is a stdio MCP server that forwards every
   message to the remote server over Streamable HTTP (falling back to SSE). When the server requires
-  OAuth it registers a client, opens the browser, receives the code on a `127.0.0.1` callback and
+  OAuth it registers a client, opens the browser, receives the code on a `127.0.0.1` callback (one
+  fixed port per server address, the same for every account, because some servers only accept
+  return addresses they already know) and
   stores the tokens under the install folder (`auth/`, file mode 600).
 
 ### Files on this computer

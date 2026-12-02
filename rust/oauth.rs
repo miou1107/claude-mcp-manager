@@ -46,8 +46,12 @@ impl OAuth {
         };
         let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
         let file = install_dir.join("auth").join(format!("{}.json", &hex[..16]));
-        // A fixed port per server keeps the registered redirect URI valid on later starts.
-        let port = 33400 + (u32::from_str_radix(&hex[..6], 16).unwrap_or(0) % 1000) as u16;
+        // The callback port comes from the server address alone, never the profile: servers that only
+        // accept redirect addresses they already know refuse a new port, so every profile signing in
+        // to one server must use the same redirect address. Profiles still keep separate sign-in files,
+        // and the port wait in `authorize` makes two profiles sign in one after the other.
+        let url_hex: String = Sha256::digest(server_url.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+        let port = 33400 + (u32::from_str_radix(&url_hex[..6], 16).unwrap_or(0) % 1000) as u16;
         OAuth {
             file,
             port,
@@ -602,6 +606,23 @@ mod tests {
         let hex: String = Sha256::digest(url.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(old.file, dir.join("auth").join(format!("{}.json", &hex[..16])));
         assert_ne!(old.file, work.file);
+    }
+
+    #[test]
+    fn every_profile_uses_the_same_callback_port_for_one_server() {
+        // A server that only accepts redirect addresses it already knows refuses a new port, so the
+        // port must not change with the profile, and must stay the one entries without a profile had.
+        let dir = std::env::temp_dir().join("cmm-oauth-port");
+        let url = "https://ops.example/mcp";
+        let old = OAuth::new(url, None, &dir);
+        let work = OAuth::new(url, Some("aaaaaaaaaaaa"), &dir);
+        let home = OAuth::new(url, Some("bbbbbbbbbbbb"), &dir);
+        let hex: String = Sha256::digest(url.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(old.port, 33400 + (u32::from_str_radix(&hex[..6], 16).unwrap() % 1000) as u16);
+        assert_eq!(work.port, old.port);
+        assert_eq!(home.port, old.port);
+        assert_ne!(work.file, home.file);
+        assert_ne!(OAuth::new("https://other.example/mcp", None, &dir).port, 0);
     }
 
     #[test]

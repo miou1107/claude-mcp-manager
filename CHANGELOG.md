@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Signing in to OPS works again after 0.1.11**: 0.1.11 gave each Claude account its own sign-in, and with it a different callback port, so the address the browser returns to changed (for example from port 33540 to 33872). OPS only accepts return addresses it already knows, so it refused every new sign-in with "redirect_uri not allowed" and Claude opened the sign-in page again every few minutes. The callback port now comes from the server address alone, so every account uses the same return address it had before; each account still keeps its own sign-in.
 - **Installer says you can close the window**: after a successful install, `install.ps1` and `install.sh` now print two short lines: that the install is done and the window can be closed, and that to add MCP servers or change settings later you open the app again — on Windows from the Start menu, on a Mac from the Applications folder or Launchpad.
 
 ## [0.1.11] - 2026-12-02
