@@ -65,34 +65,49 @@ export async function startSseOnly() {
 }
 
 // Minimal OAuth 2.1 authorization server + protected MCP endpoint.
-export async function startOAuth() {
+// secretOnly: the server works like OPS staging. Its issuer has a path (/mcp-oauth), its settings are
+// only at /.well-known/oauth-authorization-server/mcp-oauth (RFC 8414), and clients must register
+// with a secret and send it when they exchange the code.
+export async function startOAuth({ secretOnly = false } = {}) {
   const codes = new Map();
   const tokens = new Set();
+  const secrets = new Map();
   const stats = { authorize: 0, token: 0 };
   let base = "";
+  let as = "";
   const json = (res, status, obj) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(obj));
   const srv = http.createServer(async (req, res) => {
     const u = new URL(req.url, "http://x");
+    const p = u.pathname.startsWith(as.slice(base.length)) ? u.pathname.slice(as.length - base.length) : u.pathname;
     if (u.pathname.startsWith("/.well-known/oauth-protected-resource")) {
-      return json(res, 200, { resource: `${base}/mcp`, authorization_servers: [base] });
+      return json(res, 200, { resource: `${base}/mcp`, authorization_servers: [as] });
     }
-    if (u.pathname.startsWith("/.well-known/oauth-authorization-server")) {
+    const settingsHere = secretOnly
+      ? u.pathname === "/.well-known/oauth-authorization-server/mcp-oauth"
+      : u.pathname.startsWith("/.well-known/oauth-authorization-server");
+    if (settingsHere) {
       return json(res, 200, {
-        issuer: base,
-        authorization_endpoint: `${base}/authorize`,
-        token_endpoint: `${base}/token`,
-        registration_endpoint: `${base}/register`,
+        issuer: as,
+        authorization_endpoint: `${as}/authorize`,
+        token_endpoint: `${as}/token`,
+        registration_endpoint: `${as}/register`,
         response_types_supported: ["code"],
         code_challenge_methods_supported: ["S256"],
         grant_types_supported: ["authorization_code", "refresh_token"],
-        token_endpoint_auth_methods_supported: ["none"],
+        token_endpoint_auth_methods_supported: secretOnly ? ["client_secret_post", "client_secret_basic"] : ["none"],
       });
     }
-    if (u.pathname === "/register" && req.method === "POST") {
+    if (p === "/register" && req.method === "POST") {
       const meta = JSON.parse(await readBody(req));
-      return json(res, 201, { ...meta, client_id: crypto.randomUUID(), client_id_issued_at: Math.floor(Date.now() / 1000) });
+      const client = { ...meta, client_id: crypto.randomUUID(), client_id_issued_at: Math.floor(Date.now() / 1000) };
+      if (secretOnly) {
+        if (meta.token_endpoint_auth_method === "none") return json(res, 400, { error: "invalid_client_metadata" });
+        client.client_secret = crypto.randomUUID();
+        secrets.set(client.client_id, client.client_secret);
+      }
+      return json(res, 201, client);
     }
-    if (u.pathname === "/authorize") {
+    if (p === "/authorize") {
       stats.authorize++;
       const code = crypto.randomUUID();
       codes.set(code, u.searchParams.get("code_challenge"));
@@ -101,9 +116,12 @@ export async function startOAuth() {
       if (u.searchParams.get("state")) back.searchParams.set("state", u.searchParams.get("state"));
       return res.writeHead(302, { location: back.toString() }).end();
     }
-    if (u.pathname === "/token" && req.method === "POST") {
+    if (p === "/token" && req.method === "POST") {
       stats.token++;
       const form = new URLSearchParams(await readBody(req));
+      if (secretOnly && secrets.get(form.get("client_id")) !== form.get("client_secret")) {
+        return json(res, 401, { error: "invalid_client" });
+      }
       if (form.get("grant_type") === "authorization_code") {
         const challenge = codes.get(form.get("code"));
         const expected = crypto.createHash("sha256").update(form.get("code_verifier") || "").digest("base64url");
@@ -128,6 +146,7 @@ export async function startOAuth() {
   });
   const port = await listen(srv);
   base = `http://127.0.0.1:${port}`;
+  as = secretOnly ? `${base}/mcp-oauth` : base;
   return { url: `${base}/mcp`, stats, forgetTokens: () => tokens.clear(), close: () => srv.close() };
 }
 

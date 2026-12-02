@@ -22,10 +22,13 @@ pub fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
 // Opens a URL in the default browser. Returns false if it could not be launched.
 pub fn open_browser(url: &str) -> bool {
     if let Ok(cmd) = std::env::var("CMM_TEST_BROWSER") {
-        return Command::new("cmd")
-            .args(["/C", &cmd, url])
-            .spawn()
-            .is_ok();
+        // Tests point this at a fake browser; the address is passed as its own argument.
+        let child = if cfg!(target_os = "windows") {
+            Command::new("cmd").args(["/C", &cmd, url]).spawn()
+        } else {
+            Command::new("sh").args(["-c", &format!("{cmd} \"$1\""), "sh", url]).spawn()
+        };
+        return child.is_ok();
     }
     let result = if cfg!(target_os = "macos") {
         Command::new("open").arg(url).spawn()
