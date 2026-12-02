@@ -11,30 +11,28 @@ servers listed in `claude_desktop_config.json`, so this small program edits that
 connects each URL through a local bridge. It opens a page in your browser where you can list, add,
 edit and delete MCP servers.
 
-## Download
+## Install
 
-From the [latest release](https://github.com/miou1107/claude-mcp-manager/releases/latest):
+**macOS** (Apple Silicon; Intel Macs are not supported yet): press Command + Space, type "Terminal"
+and press Enter, then paste this command and press Enter:
 
-| System | File |
-|---|---|
-| macOS (Apple Silicon; Intel Macs are not supported yet) | `claude-mcp-manager-mac-arm64.zip`, unzip and open `Claude MCP Manager` |
-| Windows 10/11 | `claude-mcp-manager-win-x64.exe`, run it |
+```bash
+curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash
+```
 
-The program copies itself to a fixed folder on first run, so the downloaded file can be deleted
-afterwards:
+**Windows 10/11** (64-bit): press the Windows key, type "PowerShell" and press Enter, then paste
+this command and press Enter:
 
-- macOS: `~/Library/Application Support/claude-mcp-manager/`
-- Windows: `%LOCALAPPDATA%\claude-mcp-manager\`
+```powershell
+irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex
+```
 
-### First launch warning
+When the **Installed** window appears, click **Open page** and the manager opens in your browser.
+The command downloads the latest release, checks it against the release's `SHA256SUMS` and opens it.
+The program then installs itself into a fixed folder in your user account:
 
-The app is not code-signed yet, so the system warns the first time:
-
-- macOS: "cannot verify the developer". Open System Settings > Privacy & Security and click
-  **Open Anyway**.
-- Windows: "Windows protected your PC". Click **More info** > **Run anyway**.
-
-Updates downloaded by the program itself do not show this warning again.
+- macOS: `~/Library/Application Support/claude-mcp-manager/` (the app itself goes to `~/Applications`)
+- Windows: `%LOCALAPPDATA%\claude-mcp-manager\` (and "Claude MCP Manager" is added to the Start menu)
 
 ## Using it
 
@@ -130,7 +128,7 @@ Release is newer, an **Update** button appears next to it; pressing it installs 
 page then offers to restart Claude. Opening the page never installs anything by itself.
 
 Bridges started by Claude also check at most once a day and install a newer version in the background.
-The copy you downloaded is not replaced; when you open it later and the installed copy is newer, it
+The copy the install command put in `~/Applications` (macOS) or your temp folder (Windows) is not replaced; when you open it later and the installed copy is newer, it
 opens the installed copy's page instead, so you always see the latest version.
 Either way, a release is installed in place only when:
 
@@ -193,11 +191,21 @@ Claude MCP Manager 讓 Claude 桌面版從 MCP 市集一鍵安裝，也能填網
 
 ![MCP 市集畫面：上方是推薦清單，下方是 DeepWiki、Notion、GitHub 等公開服務，每一列都有安裝按鈕](docs/assets/screens/zh-market.png)
 
-1. Mac 下載 `claude-mcp-manager-mac-arm64.zip`，解壓縮後打開 Claude MCP Manager；Windows 下載 `claude-mcp-manager-win-x64.exe` 後直接執行。
-2. 第一次打開時，Mac 會顯示無法驗證開發者，到「系統設定 > 隱私權與安全性」按「強制打開」；Windows 會顯示「Windows 已保護您的電腦」，按「其他資訊 > 仍要執行」。
-3. 第一次打開會先跳出「安裝完成」視窗，按「開啟網頁」後，瀏覽器會開啟管理網頁。接著在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的服務，按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
-4. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。「已安裝的MCP」會標出每個 MCP 是正常、需要登入還是有問題。
-5. 遇到問題時，按左側下方的「回報問題」寫下狀況，送出時會附上作業系統、工具版本與錯誤紀錄。
+1. Mac 按 Command＋空白鍵，輸入「終端機」後按 Enter，貼上這行指令再按 Enter：
+
+   ```bash
+   curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash
+   ```
+
+   Windows 按 Windows 鍵，輸入「PowerShell」後按 Enter，貼上這行指令再按 Enter：
+
+   ```powershell
+   irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex
+   ```
+
+2. 看到「安裝完成」視窗後按「開啟網頁」，瀏覽器會開啟管理網頁。接著在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的服務，按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
+3. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。「已安裝的MCP」會標出每個 MCP 是正常、需要登入還是有問題。
+4. 遇到問題時，按左側下方的「回報問題」寫下狀況，送出時會附上作業系統、工具版本與錯誤紀錄。
 
 之後有新版會在背景自動更新，不用重新下載。
 

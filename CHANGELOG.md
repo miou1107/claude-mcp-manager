@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Install with one command**: the homepage and README now show one install command per system instead of download links. On a Mac, open Terminal and paste `curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash`; on Windows, open PowerShell and paste `irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex`. The command downloads the latest release, checks it against the release's SHA256SUMS and opens it, and the Installed window appears. The Mac app is placed in `~/Applications`; on Windows the program is added to the Start menu.
+
 ## [0.1.10] - 2026-12-02
 
 - **Installed window and first steps**: right after the program installs itself, Mac and Windows show an "Installed" window that says the browser will open the manager page, where the MCP servers are installed. Clicking **Open page** opens it, and that first page lists three steps: install the MCP servers you need, reopen Claude, then use them in a chat.

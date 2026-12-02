@@ -31,7 +31,7 @@
   "inLanguage": "en",
   "description": "Free, open-source tool that adds remote MCP servers to Claude Desktop by URL without editing claude_desktop_config.json by hand.",
   "url": "https://miou1107.github.io/claude-mcp-manager/",
-  "downloadUrl": "https://github.com/miou1107/claude-mcp-manager/releases",
+  "downloadUrl": "https://miou1107.github.io/claude-mcp-manager/#download",
   "license": "https://opensource.org/licenses/MIT",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
@@ -416,6 +416,42 @@
     color: var(--muted);
   }
   .box .note strong { color: var(--text); }
+  .install .grid > .box { min-width: 0; }   /* let the long command scroll instead of widening the box */
+  .cmd {
+    margin: 0 0 22px;
+    padding: 16px;
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+  }
+  .cmd-title { font-size: 15px; font-weight: 700; color: var(--text); margin: 0 0 4px; }
+  .cmd-steps { margin: 8px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--text); }
+  .cmd-steps li + li { margin-top: 10px; }
+  .cmd-steps .cmd-row { margin-top: 8px; }
+  .cmd-row { display: flex; gap: 8px; align-items: stretch; }
+  .cmd-row code {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    padding: 10px 12px;
+    background: var(--ink);
+    color: var(--ink-text);
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .cmd-row button {
+    flex: none;
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--soft);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .cmd-row button:hover { border-color: var(--brand); color: var(--brand); }
   .releases-link {
     display: inline-block;
     margin-top: 32px;
@@ -531,7 +567,7 @@
         <a class="active" href="index.html" hreflang="en" lang="en" aria-current="page">English</a>
         <a href="zh-tw/index.html" hreflang="zh-Hant-TW" lang="zh-Hant-TW">繁體中文</a>
       </span>
-      <a class="cta" href="#download">Download</a>
+      <a class="cta" href="#download">Install</a>
     </nav>
   </div>
 </header>
@@ -544,8 +580,8 @@
     <h1>An MCP marketplace<br>for Claude Desktop.</h1>
     <p class="lead">Install MCP servers in Claude Desktop with one click, with no config file to edit, even without permission to install MCP servers in Claude.</p>
     <div class="buttons">
-      <a class="btn primary" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-mac-arm64.zip">Download for macOS</a>
-      <a class="btn" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-win-x64.exe">Download for Windows</a>
+      <a class="btn primary" href="#download">Install on macOS</a>
+      <a class="btn" href="#download">Install on Windows</a>
     </div>
     <p class="meta">Free, MIT open source · Apple Silicon Macs &amp; Windows 10/11 (64-bit)</p>
   </div>
@@ -619,12 +655,12 @@
     <div class="steps">
       <div class="step">
         <b>STEP 01</b>
-        <h3>Download and open</h3>
-        <p>Run the app and allow the first-launch system prompt once. It copies itself into a fixed folder in your user account, so you can delete the downloaded file afterwards.</p>
+        <h3>Install MCP Manager</h3>
+        <p>Open Terminal on a Mac or PowerShell on Windows, paste the install command and press Enter. When the Installed window appears, click Open page and the manager opens in your browser.</p>
       </div>
       <div class="step">
         <b>STEP 02</b>
-        <h3>Install from the marketplace</h3>
+        <h3>Install MCP servers from the marketplace</h3>
         <p>In Browse MCP servers, click Install next to the server you need. For one that is not listed, click Custom install and enter its name and URL.</p>
       </div>
       <div class="step">
@@ -638,7 +674,7 @@
 
 <section class="install" id="download">
   <div class="wrap">
-    <h2>Download</h2>
+    <h2>Install</h2>
     <p class="sub">Free and MIT open source. Signed updates install automatically in the background, an Update button appears on the manager page when a new release is out, and your servers keep working afterwards.</p>
     <div class="grid">
       <div class="box">
@@ -646,18 +682,32 @@
           <h3>macOS</h3>
           <span class="badge">Apple Silicon only</span>
         </div>
-        <p class="desc">Unzip the download and open "Claude MCP Manager". Intel Macs are not supported yet.</p>
-        <a class="btn primary" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-mac-arm64.zip">Download for macOS</a>
-        <p class="note"><strong>First launch:</strong> the app is not code-signed yet. If macOS says it "cannot verify the developer", open System Settings &gt; Privacy &amp; Security &gt; Open Anyway. Future background updates do not show this prompt again.</p>
+        <div class="cmd">
+          <p class="cmd-title">Install with a command</p>
+          <ol class="cmd-steps">
+            <li>Press Command + Space, type "Terminal" and press Enter.</li>
+            <li>Copy the command, paste it into Terminal and press Enter.
+              <div class="cmd-row"><code>curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash</code><button type="button" data-copy="curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash">Copy</button></div>
+            </li>
+            <li>When the Installed window appears, click Open page.</li>
+          </ol>
+        </div>
       </div>
       <div class="box">
         <div class="box-head">
           <h3>Windows</h3>
           <span class="badge">Windows 10/11 · 64-bit</span>
         </div>
-        <p class="desc">Download and run the executable directly. No install wizard and no administrator rights needed.</p>
-        <a class="btn primary" href="https://github.com/miou1107/claude-mcp-manager/releases/latest/download/claude-mcp-manager-win-x64.exe">Download for Windows</a>
-        <p class="note"><strong>First launch:</strong> the app is not code-signed yet. If you see "Windows protected your PC", click More info &gt; Run anyway. Future background updates do not show this prompt again.</p>
+        <div class="cmd">
+          <p class="cmd-title">Install with a command</p>
+          <ol class="cmd-steps">
+            <li>Press the Windows key, type "PowerShell" and press Enter.</li>
+            <li>Copy the command, paste it into PowerShell and press Enter.
+              <div class="cmd-row"><code>irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex</code><button type="button" data-copy="irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex">Copy</button></div>
+            </li>
+            <li>When the Installed window appears, click Open page.</li>
+          </ol>
+        </div>
       </div>
     </div>
     <a class="releases-link" href="https://github.com/miou1107/claude-mcp-manager/releases">View release notes on GitHub</a>
@@ -681,12 +731,8 @@
         <p>No. Connectors tied to your Claude account stay in Claude Settings &gt; Connectors. Claude's built-in desktop extensions are listed on the page as read-only and cannot be removed here.</p>
       </details>
       <details>
-        <summary>Why is there a security warning on the first launch?</summary>
-        <p>The app is not code-signed yet. On macOS ("cannot verify the developer"), go to System Settings &gt; Privacy &amp; Security &gt; Open Anyway. On Windows ("Windows protected your PC"), click More info &gt; Run anyway. Updates installed by the app itself are checked against the maintainer's digital signature and do not trigger this warning again.</p>
-      </details>
-      <details>
         <summary>Which systems are supported, and does it need admin rights?</summary>
-        <p>Apple Silicon Macs (Intel Macs are not supported yet) and 64-bit Windows 10 or 11. No install wizard or admin rights are required: on first run it copies itself into a fixed folder in your user account, and you can delete the downloaded file afterwards.</p>
+        <p>Apple Silicon Macs (Intel Macs are not supported yet) and 64-bit Windows 10 or 11. No install wizard or admin rights are required: the program installs into a fixed folder in your user account.</p>
       </details>
       <details>
         <summary>Does it upload my config, email, or OAuth sign-in?</summary>
@@ -723,5 +769,17 @@
     </div>
   </div>
 </footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    navigator.clipboard.writeText(b.dataset.copy).then(function () {
+      b.textContent = 'Copied';
+      setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+    }, function () {
+      getSelection().selectAllChildren(b.previousElementSibling);
+    });
+  });
+});
+</script>
 </body>
 </html>
