@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-02
+
 - **Installed window and first steps**: right after the program installs itself, Mac and Windows show an "Installed" window that says the browser will open the manager page, where the MCP servers are installed. Clicking **Open page** opens it, and that first page lists three steps: install the MCP servers you need, reopen Claude, then use them in a chat.
 - **Report a problem**: a **Report a problem** button under the side panel sends what you type to the maintainer, together with the operating system, the app version, the names of the installed MCP servers, the self-check results and the end of the program's log. Account emails are not sent, every web address is cut down to its host name, and your home folder is shown as `~`. The button appears only in release builds that carry a report address.
 - **Program log on disk**: the program keeps its log in `logs/` under the install folder (two files of about 512 KB at most), so a report shows what happened before the problem.
