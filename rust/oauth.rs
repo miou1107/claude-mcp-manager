@@ -69,6 +69,15 @@ impl OAuth {
         }
     }
 
+    fn forget_client(&self) {
+        let mut data = self.read();
+        if let Some(obj) = data.as_object_mut() {
+            obj.remove("client");
+        }
+        let _ = std::fs::create_dir_all(self.file.parent().unwrap());
+        let _ = write_private(&self.file, &data.to_string());
+    }
+
     pub fn access_token(&self) -> Option<String> {
         self.read().get("tokens")?.get("access_token")?.as_str().map(String::from)
     }
@@ -87,66 +96,90 @@ impl OAuth {
     }
 
     // Finds the token and authorization endpoints, discovering from the server when needed.
-    fn discover(&self, resource_metadata: Option<&str>) -> Option<(String, String, Option<String>)> {
-        let origin = {
-            let u = url::Url::parse(&self.server_url).ok()?;
-            format!("{}://{}", u.scheme(), u.host_str()?)
-                + &u.port().map(|p| format!(":{p}")).unwrap_or_default()
-        };
+    fn discover(&self, resource_metadata: Option<&str>) -> Option<Endpoints> {
         // 1) Protected-resource metadata → authorization server.
-        let as_base = {
-            let prm_url = resource_metadata
-                .map(String::from)
-                .unwrap_or_else(|| format!("{origin}/.well-known/oauth-protected-resource"));
-            let auth_server = Self::get_json(&prm_url)
-                .and_then(|m| m.get("authorization_servers")?.get(0)?.as_str().map(String::from));
-            auth_server.unwrap_or_else(|| origin.clone())
-        };
+        let auth_server = match resource_metadata {
+            Some(u) => Self::get_json(u),
+            None => well_known_urls(&self.server_url, "oauth-protected-resource")
+                .iter()
+                .find_map(|u| Self::get_json(u)),
+        }
+        .and_then(|m| m.get("authorization_servers")?.get(0)?.as_str().map(String::from));
+        let as_base = auth_server.unwrap_or_else(|| origin_of(&self.server_url).unwrap_or_default());
         // 2) Authorization-server metadata.
-        for suffix in [
-            "/.well-known/oauth-authorization-server",
-            "/.well-known/openid-configuration",
-        ] {
-            let base = as_base.trim_end_matches('/');
-            if let Some(m) = Self::get_json(&format!("{base}{suffix}")) {
-                let auth = m.get("authorization_endpoint").and_then(|v| v.as_str()).map(String::from);
-                let token = m.get("token_endpoint").and_then(|v| v.as_str()).map(String::from);
-                let reg = m.get("registration_endpoint").and_then(|v| v.as_str()).map(String::from);
-                if let (Some(auth), Some(token)) = (auth, token) {
-                    return Some((auth, token, reg));
+        for url in as_metadata_urls(&as_base) {
+            if let Some(m) = Self::get_json(&url) {
+                let field = |k: &str| m.get(k).and_then(|v| v.as_str()).map(String::from);
+                // RFC 8414 3.3: the document must be for this authorization server.
+                if let Some(issuer) = field("issuer") {
+                    if issuer.trim_end_matches('/') != as_base.trim_end_matches('/') {
+                        continue;
+                    }
+                }
+                if let (Some(auth), Some(token)) = (field("authorization_endpoint"), field("token_endpoint")) {
+                    let methods = m
+                        .get("token_endpoint_auth_methods_supported")
+                        .and_then(|v| v.as_array())
+                        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                        .unwrap_or_default();
+                    return Some(Endpoints { auth, token, register: field("registration_endpoint"), methods });
                 }
             }
         }
         None
     }
 
-    fn client_id(&self, registration_endpoint: Option<&str>) -> Option<String> {
-        if let Some(id) = self.read().get("client").and_then(|c| c.get("client_id")).and_then(|v| v.as_str()) {
-            return Some(id.to_string());
+    fn client(&self, ep: &Endpoints) -> Option<Value> {
+        if let Some(c) = self.read().get("client").filter(|c| c.get("client_id").is_some()) {
+            if client_still_usable(c, &ep.methods, now_secs()) {
+                return Some(c.clone());
+            }
+            log("bridge", "the stored client registration no longer fits the server; registering again");
         }
-        let reg = registration_endpoint?;
+        let reg = ep.register.as_deref()?;
         let body = json!({
             "client_name": "Claude MCP Manager",
             "redirect_uris": [self.redirect_url()],
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
-            "token_endpoint_auth_method": "none",
+            "token_endpoint_auth_method": choose_auth_method(&ep.methods),
         });
-        let resp = Self::agent()
+        let requested = choose_auth_method(&ep.methods);
+        let resp = match Self::agent()
             .post(reg)
             .set("content-type", "application/json")
             .send_string(&body.to_string())
-            .ok()?;
-        let client: Value = serde_json::from_str(&resp.into_string().ok()?).ok()?;
-        let id = client.get("client_id")?.as_str()?.to_string();
+        {
+            Ok(r) => r,
+            Err(ureq::Error::Status(code, r)) => {
+                log("bridge", &format!("client registration refused: HTTP {code} {}", error_summary(r)));
+                return None;
+            }
+            Err(e) => {
+                log("bridge", &format!("client registration failed: {e}"));
+                return None;
+            }
+        };
+        let mut client: Value = serde_json::from_str(&resp.into_string().ok()?).ok()?;
+        client.get("client_id")?.as_str()?;
+        // A server that leaves the method out keeps the one asked for (RFC 7591 says it should echo it).
+        if client.get("token_endpoint_auth_method").is_none() {
+            client["token_endpoint_auth_method"] = json!(requested);
+        }
         self.write(json!({ "client": client }));
-        Some(id)
+        Some(client)
     }
 
     // Runs the whole interactive flow and returns a fresh access token.
     pub fn authorize(&self, resource_metadata: Option<&str>) -> Option<String> {
-        let (auth_ep, token_ep, reg_ep) = self.discover(resource_metadata)?;
-        let client_id = self.client_id(reg_ep.as_deref())?;
+        let Some(ep) = self.discover(resource_metadata) else {
+            log("bridge", "could not find the server's sign-in settings");
+            return None;
+        };
+        let client = self.client(&ep)?;
+        let client_id = client.get("client_id")?.as_str()?.to_string();
+        let auth_ep = ep.auth.clone();
+        let token_ep = ep.token.clone();
 
         let verifier = rand_hex(48);
         let challenge = b64url(&Sha256::digest(verifier.as_bytes()));
@@ -214,8 +247,8 @@ impl OAuth {
 
         let code = rx.recv_timeout(Duration::from_secs(WAIT_SECS + 5)).ok()??;
 
-        // Exchange the code for tokens.
-        let form = format!(
+        // Exchange the code for tokens. A client registered with a secret sends it the way it registered.
+        let mut form = format!(
             "grant_type=authorization_code&code={}&redirect_uri={}&client_id={}&code_verifier={}&resource={}",
             urlencode(&code),
             urlencode(&self.redirect_url()),
@@ -223,15 +256,118 @@ impl OAuth {
             urlencode(&verifier),
             urlencode(&self.server_url),
         );
-        let resp = Self::agent()
-            .post(&token_ep)
-            .set("content-type", "application/x-www-form-urlencoded")
-            .send_string(&form)
-            .ok()?;
+        let secret = client.get("client_secret").and_then(|v| v.as_str()).map(String::from);
+        let method = client.get("token_endpoint_auth_method").and_then(|v| v.as_str()).unwrap_or("");
+        let mut req = Self::agent().post(&token_ep).set("content-type", "application/x-www-form-urlencoded");
+        if let Some(secret) = &secret {
+            if method == "client_secret_basic" {
+                let pair = format!("{}:{}", urlencode(&client_id), urlencode(secret));
+                let basic = base64::engine::general_purpose::STANDARD.encode(pair);
+                req = req.set("authorization", &format!("Basic {basic}"));
+            } else {
+                form.push_str(&format!("&client_secret={}", urlencode(secret)));
+            }
+        }
+        let resp = match req.send_string(&form) {
+            Ok(r) => r,
+            Err(ureq::Error::Status(code, r)) => {
+                let summary = error_summary(r);
+                log("bridge", &format!("token exchange refused: HTTP {code} {summary}"));
+                // A client the server no longer knows is dropped, so the next start registers again.
+                if summary.contains("invalid_client") {
+                    self.forget_client();
+                }
+                return None;
+            }
+            Err(e) => {
+                log("bridge", &format!("token exchange failed: {e}"));
+                return None;
+            }
+        };
         let tokens: Value = serde_json::from_str(&resp.into_string().ok()?).ok()?;
         let access = tokens.get("access_token")?.as_str()?.to_string();
         self.write(json!({ "tokens": tokens }));
         Some(access)
+    }
+}
+
+pub(crate) struct Endpoints {
+    auth: String,
+    token: String,
+    register: Option<String>,
+    methods: Vec<String>,
+}
+
+fn origin_of(url: &str) -> Option<String> {
+    let u = url::Url::parse(url).ok()?;
+    Some(format!("{}://{}", u.scheme(), u.host_str()?) + &u.port().map(|p| format!(":{p}")).unwrap_or_default())
+}
+
+// RFC 8414 / RFC 9728 put the well-known segment between the host and the path
+// (https://h/.well-known/x/path); some servers serve it under the path instead (https://h/path/.well-known/x).
+fn well_known_urls(base: &str, name: &str) -> Vec<String> {
+    let Some(origin) = origin_of(base) else { return Vec::new() };
+    let path = url::Url::parse(base).map(|u| u.path().trim_end_matches('/').to_string()).unwrap_or_default();
+    let mut out = Vec::new();
+    if !path.is_empty() {
+        out.push(format!("{origin}/.well-known/{name}{path}"));
+        out.push(format!("{origin}{path}/.well-known/{name}"));
+    }
+    out.push(format!("{origin}/.well-known/{name}"));
+    out
+}
+
+// Path-specific locations first; the host-root ones last, since they may belong to another server.
+fn as_metadata_urls(as_base: &str) -> Vec<String> {
+    let a = well_known_urls(as_base, "oauth-authorization-server");
+    let o = well_known_urls(as_base, "openid-configuration");
+    let (a_root, a_path) = a.split_last().map(|(r, p)| (vec![r.clone()], p.to_vec())).unwrap_or_default();
+    let (o_root, o_path) = o.split_last().map(|(r, p)| (vec![r.clone()], p.to_vec())).unwrap_or_default();
+    [a_path, o_path, a_root, o_root].concat()
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+// A stored registration is reused only while the server still accepts its sign-in method and its
+// secret has not expired (client_secret_expires_at 0 means it never expires).
+fn client_still_usable(client: &Value, methods: &[String], now: u64) -> bool {
+    let method = client.get("token_endpoint_auth_method").and_then(|v| v.as_str()).unwrap_or("none");
+    if !methods.is_empty() && !methods.iter().any(|m| m == method) {
+        return false;
+    }
+    match client.get("client_secret_expires_at").and_then(|v| v.as_u64()) {
+        Some(0) | None => true,
+        Some(t) => t > now + 60,
+    }
+}
+
+// Only the error code and description of a refusal go to the log, cut short.
+fn error_summary(resp: ureq::Response) -> String {
+    let body = resp.into_string().unwrap_or_default();
+    let text = match serde_json::from_str::<Value>(&body) {
+        Ok(v) => format!(
+            "{} {}",
+            v.get("error").and_then(|x| x.as_str()).unwrap_or(""),
+            v.get("error_description").and_then(|x| x.as_str()).unwrap_or("")
+        ),
+        Err(_) => body,
+    };
+    text.trim().chars().take(300).collect()
+}
+
+// A public client (no secret) when the server allows it, otherwise the secret method it supports.
+fn choose_auth_method(methods: &[String]) -> &'static str {
+    let has = |m: &str| methods.iter().any(|x| x == m);
+    if methods.is_empty() || has("none") {
+        "none"
+    } else if has("client_secret_post") {
+        "client_secret_post"
+    } else if has("client_secret_basic") {
+        "client_secret_basic"
+    } else {
+        "none"
     }
 }
 
@@ -286,4 +422,49 @@ fn callback_page(ok: bool) -> String {
 #[allow(dead_code)]
 fn _keep() {
     let _ = sleep_ms;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn metadata_is_looked_up_where_the_standards_and_older_servers_put_it() {
+        assert_eq!(
+            as_metadata_urls("https://h.example/mcp-oauth"),
+            vec![
+                "https://h.example/.well-known/oauth-authorization-server/mcp-oauth",
+                "https://h.example/mcp-oauth/.well-known/oauth-authorization-server",
+                "https://h.example/.well-known/openid-configuration/mcp-oauth",
+                "https://h.example/mcp-oauth/.well-known/openid-configuration",
+                "https://h.example/.well-known/oauth-authorization-server",
+                "https://h.example/.well-known/openid-configuration",
+            ]
+        );
+        assert_eq!(
+            well_known_urls("https://h.example:8443/", "oauth-protected-resource"),
+            vec!["https://h.example:8443/.well-known/oauth-protected-resource"]
+        );
+    }
+
+    #[test]
+    fn a_stored_client_is_replaced_when_the_server_no_longer_accepts_it() {
+        let secret_only = vec!["client_secret_post".to_string()];
+        let public = json!({ "client_id": "a", "token_endpoint_auth_method": "none" });
+        let posted = json!({ "client_id": "b", "token_endpoint_auth_method": "client_secret_post", "client_secret_expires_at": 0 });
+        let expired = json!({ "client_id": "c", "token_endpoint_auth_method": "client_secret_post", "client_secret_expires_at": 1000 });
+        assert!(!client_still_usable(&public, &secret_only, 2000));
+        assert!(client_still_usable(&posted, &secret_only, 2000));
+        assert!(!client_still_usable(&expired, &secret_only, 2000));
+        assert!(client_still_usable(&public, &[], 2000), "a server that lists no methods keeps the stored client");
+    }
+
+    #[test]
+    fn registers_without_a_secret_only_when_the_server_allows_it() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(choose_auth_method(&v(&[])), "none");
+        assert_eq!(choose_auth_method(&v(&["none", "client_secret_post"])), "none");
+        assert_eq!(choose_auth_method(&v(&["client_secret_post", "client_secret_basic"])), "client_secret_post");
+        assert_eq!(choose_auth_method(&v(&["client_secret_basic"])), "client_secret_basic");
+    }
 }

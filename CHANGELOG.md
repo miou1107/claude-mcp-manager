@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Sign-in to servers like OPS**: a server that publishes its sign-in settings the standard way under a path (for example `https://host/.well-known/oauth-authorization-server/mcp-oauth`) or only accepts clients with a secret used to stop before the browser opened, so the user never saw a sign-in page. The manager now finds those settings, registers with a secret when the server requires one, and sends it when it finishes the sign-in. Servers that signed in before keep working the same way.
+
 ## [0.1.6] - 2026-12-01
 
 - **MCP marketplace**: the manager page opens on **Browse MCP servers**. A **Recommended** list sits at the top and public services such as DeepWiki, Notion and GitHub below; each has an Install button, and anything not listed goes through **Custom install**. **Installed MCP servers** shows every server as working, needing a sign-in, or having a problem, from a self-check that runs when the page opens. The recommended list is kept outside this repository and can change without a new release.

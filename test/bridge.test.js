@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -104,6 +105,42 @@ test("an unreachable server ends the bridge with an error on stderr only", async
   await assert.rejects(client.connect(transport));
   await client.close().catch(() => {});
   assert.match(stderr, /bridge/i);
+});
+
+// The Rust build only: the legacy JS bridge has neither change.
+const rustOnly = { skip: !process.env.CMM_BRIDGE_BIN && "needs CMM_BRIDGE_BIN" };
+
+test("signs in to a server that needs a client secret and publishes its settings under the issuer path", rustOnly, async () => {
+  const remote = await startOAuth({ secretOnly: true });
+  const dir = tmp();
+  try {
+    const first = await viaBridge(remote.url, dir, { CMM_FAKE_BROWSER_LOG: path.join(dir, "browser.log") });
+    const r = await first.client.callTool({ name: "echo", arguments: { text: "ops" } });
+    assert.equal(r.content[0].text, "echo: ops");
+    await first.client.close();
+    assert.equal(remote.stats.authorize, 1);
+  } finally {
+    remote.close();
+  }
+});
+
+test("a stored registration the server no longer accepts is replaced", rustOnly, async () => {
+  const remote = await startOAuth({ secretOnly: true });
+  const dir = tmp();
+  try {
+    const name = crypto.createHash("sha256").update(remote.url).digest("hex").slice(0, 16) + ".json";
+    fs.mkdirSync(path.join(dir, "auth"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "auth", name), JSON.stringify({ client: { client_id: "old-public", token_endpoint_auth_method: "none" } }));
+    const b = await viaBridge(remote.url, dir, { CMM_FAKE_BROWSER_LOG: path.join(dir, "browser.log") });
+    const r = await b.client.callTool({ name: "echo", arguments: { text: "again" } });
+    assert.equal(r.content[0].text, "echo: again");
+    await b.client.close();
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, "auth", name), "utf8"));
+    assert.notEqual(saved.client.client_id, "old-public");
+    assert.equal(saved.client.token_endpoint_auth_method, "client_secret_post");
+  } finally {
+    remote.close();
+  }
 });
 
 test("a sign-in still finishes and is saved after Claude stops waiting", async () => {
