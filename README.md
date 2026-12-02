@@ -67,7 +67,8 @@ When you are done, close the tab; the program stops on its own a few minutes lat
   as a GitHub issue together with the operating system, the app version, the installed server names,
   the self-check results and the end of the program's log. Account emails are not sent, every web
   address is cut down to its host name, and your home folder is shown as `~`. The log itself stays in `logs/` under the install
-  folder. Builds made without a report address hide the button.
+  folder. Builds made without a report address hide the button. The log records every install, edit, removal and Claude
+  restart made from the page, and every sign-in and sign-in renewal, by server name and host name only.
 - Account connectors (Gmail, Drive, custom connectors) live on your Claude account, not on this
   computer; manage them in Claude Settings > Connectors.
 
@@ -83,7 +84,8 @@ One executable, two modes:
   OAuth it registers a client, opens the browser, receives the code on a `127.0.0.1` callback (one
   fixed port per server address, the same for every account, because some servers only accept
   return addresses they already know) and
-  stores the tokens under the install folder (`auth/`, file mode 600).
+  stores the tokens under the install folder (`auth/`, file mode 600). When the server refuses an expired
+  token, the bridge first renews it with the stored refresh token and opens the browser only if that fails.
 
 ### Files on this computer
 

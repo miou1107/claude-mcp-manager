@@ -206,6 +206,20 @@ fn find_dir(name: &str) -> Result<PathBuf, ()> {
 }
 
 // Maps a config result into an HTTP response.
+// Every change made from the page goes into the log, so "what happened to this entry" can be read
+// later instead of guessed. Only the server's host name is logged, never the full address.
+fn host_of(url: &str) -> String {
+    url::Url::parse(url).ok().and_then(|u| u.host_str().map(String::from)).unwrap_or_else(|| "-".into())
+}
+
+fn log_change(what: &str, profile: &str, detail: &str, r: &Result<String, config::ConfigError>) {
+    let outcome = match r {
+        Ok(_) => "done".to_string(),
+        Err(e) => format!("refused: {}", e.code),
+    };
+    crate::util::log("manager", &format!("{what} {detail} (profile {profile:?}): {outcome}"));
+}
+
 fn config_result(r: Result<String, config::ConfigError>) -> Resp {
     match r {
         Ok(name) => json_resp(200, &json!({ "name": name })),
@@ -300,21 +314,32 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
         ("/api/heartbeat", Method::Post) => json_resp(200, &json!({ "ok": true })),
         ("/api/state", Method::Get) => json_resp(200, &build_state(&ctx.exe)),
         ("/api/entries", Method::Post) => match find_dir(&s(&parsed, "profile")) {
-            Ok(dir) => config_result(config::add_entry(&dir, &s(&parsed, "name"), &s(&parsed, "url"), &ctx.exe)),
+            Ok(dir) => {
+                let (name, url) = (s(&parsed, "name"), s(&parsed, "url"));
+                let r = config::add_entry(&dir, &name, &url, &ctx.exe);
+                let shown = r.as_deref().unwrap_or(&name).to_string();
+                log_change("install", &s(&parsed, "profile"), &format!("{shown:?} ({})", host_of(&url)), &r);
+                config_result(r)
+            }
             Err(_) => json_resp(400, &json!({ "error": "unknown_profile" })),
         },
         ("/api/entries", Method::Put) => match find_dir(&s(&parsed, "profile")) {
-            Ok(dir) => config_result(config::edit_entry(
-                &dir,
-                &s(&parsed, "oldName"),
-                &s(&parsed, "name"),
-                &s(&parsed, "url"),
-                &ctx.exe,
-            )),
+            Ok(dir) => {
+                let (old, name, url) = (s(&parsed, "oldName"), s(&parsed, "name"), s(&parsed, "url"));
+                let r = config::edit_entry(&dir, &old, &name, &url, &ctx.exe);
+                let detail = format!("{old:?} -> {name:?} ({})", host_of(&url));
+                log_change("edit", &s(&parsed, "profile"), &detail, &r);
+                config_result(r)
+            }
             Err(_) => json_resp(400, &json!({ "error": "unknown_profile" })),
         },
         ("/api/entries", Method::Delete) => match find_dir(&s(&parsed, "profile")) {
-            Ok(dir) => config_result(config::delete_entry(&dir, &s(&parsed, "name"))),
+            Ok(dir) => {
+                let name = s(&parsed, "name");
+                let r = config::delete_entry(&dir, &name);
+                log_change("remove", &s(&parsed, "profile"), &format!("{name:?}"), &r);
+                config_result(r)
+            }
             Err(_) => json_resp(400, &json!({ "error": "unknown_profile" })),
         },
         ("/api/selfcheck", Method::Get) => {
@@ -325,7 +350,11 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
                 json_resp(200, &check_json(ctx.checks.lock().unwrap().get(&profile)))
             }
         }
-        ("/api/restart", Method::Post) => json_resp(200, &claude_app::restart_claude()),
+        ("/api/restart", Method::Post) => {
+            let r = claude_app::restart_claude();
+            crate::util::log("manager", &format!("restart Claude from page: {r}"));
+            json_resp(200, &r)
+        }
         ("/api/version", Method::Get) => {
             let st = ctx.update.lock().unwrap();
             json_resp(200, &version_json(&st))
@@ -342,7 +371,13 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
 
 #[cfg(test)]
 mod tests {
-    use super::query_param;
+    use super::{host_of, query_param};
+
+    #[test]
+    fn change_log_keeps_only_the_host_of_a_server_address() {
+        assert_eq!(host_of("https://ops.example/mcp?key=abc#x"), "ops.example");
+        assert_eq!(host_of("not a url"), "-");
+    }
 
     #[test]
     fn profile_names_with_any_characters_survive_the_query() {
