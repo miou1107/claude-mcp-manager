@@ -169,6 +169,9 @@ export GITHUB_TOKEN=<token with Issues write> REPO=<owner/name>
 docker compose build --no-cache relay && docker compose up -d --force-recreate relay   # listens on 127.0.0.1:8787
 ```
 
+Without Docker, `node relay/server.mjs` with the same variables works too; it listens on 127.0.0.1
+unless `HOST` says otherwise, so only the HTTPS proxy on the same host can reach it.
+
 Releasing (maintainer, on the machine that holds the signing key):
 
 ```bash

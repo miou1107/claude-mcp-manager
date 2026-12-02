@@ -8,3 +8,4 @@ services:
       GITHUB_TOKEN: ${GITHUB_TOKEN}
       REPO: ${REPO}
       TRUST_PROXY: "1"
+      HOST: "0.0.0.0"

@@ -5,6 +5,7 @@
 //   GITHUB_TOKEN  fine-grained token with Issues: read and write on REPO (required)
 //   REPO          owner/name of the repository that receives the issues (required)
 //   PORT          listen port, default 8787
+//   HOST          listen address, default 127.0.0.1 (the container sets 0.0.0.0)
 //   TRUST_PROXY   "1" when a reverse proxy sets X-Forwarded-For
 //   PER_IP_HOUR   reports one address may send per hour, default 5
 //   PER_DAY       reports accepted per day in total, default 100
@@ -14,6 +15,7 @@ const MAX_BODY = 256 * 1024;
 // GitHub refuses issue bodies over 65,536 characters; keep a margin for the headings.
 const MAX_ISSUE_BODY = 60_000;
 const PORT = Number(process.env.PORT || 8787);
+const HOST = process.env.HOST || "127.0.0.1";
 const PER_IP_HOUR = Number(process.env.PER_IP_HOUR || 5);
 const PER_DAY = Number(process.env.PER_DAY || 100);
 
@@ -138,5 +140,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error("GITHUB_TOKEN and REPO are required");
     process.exit(1);
   }
-  http.createServer(handler()).listen(PORT, () => console.log(`relay listening on ${PORT}`));
+  http.createServer(handler()).listen(PORT, HOST, () => console.log(`relay listening on ${HOST}:${PORT}`));
 }
