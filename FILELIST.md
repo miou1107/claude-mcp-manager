@@ -48,6 +48,8 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | Path | What it is |
 |---|---|
 | `Cargo.toml` | Crate manifest and size-optimized release profile |
+| `build.rs` | Puts `assets/icon.ico` into the Windows program as its icon (writes a resource object for the linker; no extra crates) |
+| `tests/windows_icon.rs` | Windows only: fails when the built program carries no icon |
 | `rust/main.rs` | Entry point: manager page (no arguments) or `bridge <url> [--profile=<id>]` |
 | `rust/manager.rs` | Manager mode: self-install, local server, browser, idle exit, latest-release lookup |
 | `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, embeds the page |

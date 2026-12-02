@@ -220,7 +220,7 @@ The program is written in Rust, so each platform ships a single native binary of
 
 ```bash
 cargo build --release   # target/release/claude-mcp-manager[.exe]
-cargo test              # config, parsing and bridge tests
+cargo test              # config, parsing and bridge tests; on Windows, also checks the program icon
 ```
 
 - Windows builds use the GNU toolchain, so no Visual Studio is needed. A local Windows build needs
