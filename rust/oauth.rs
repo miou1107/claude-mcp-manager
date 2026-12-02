@@ -211,6 +211,12 @@ impl OAuth {
                 if let Some(tok) = self.token_other_than(rejected) {
                     return Some(tok);
                 }
+                // Renew with the saved refresh token first; the browser opens only when that fails.
+                // Holding the port here means bridges renew one at a time, so a server that issues
+                // a new refresh token with each renewal does not see the old one used twice.
+                if let Some(tok) = self.refresh(resource_metadata) {
+                    return Some(tok);
+                }
                 return self.sign_in(server, resource_metadata);
             }
             if !waiting {
@@ -302,7 +308,7 @@ impl OAuth {
         let code = rx.recv_timeout(self.wait + Duration::from_secs(5)).ok()??;
 
         // Exchange the code for tokens. A client registered with a secret sends it the way it registered.
-        let mut form = format!(
+        let form = format!(
             "grant_type=authorization_code&code={}&redirect_uri={}&client_id={}&code_verifier={}&resource={}",
             urlencode(&code),
             urlencode(&self.redirect_url()),
@@ -310,22 +316,13 @@ impl OAuth {
             urlencode(&verifier),
             urlencode(&self.server_url),
         );
-        let secret = client.get("client_secret").and_then(|v| v.as_str()).map(String::from);
-        let method = client.get("token_endpoint_auth_method").and_then(|v| v.as_str()).unwrap_or("");
-        let mut req = Self::agent().post(&token_ep).set("content-type", "application/x-www-form-urlencoded");
-        if let Some(secret) = &secret {
-            if method == "client_secret_basic" {
-                let pair = format!("{}:{}", urlencode(&client_id), urlencode(secret));
-                let basic = base64::engine::general_purpose::STANDARD.encode(pair);
-                req = req.set("authorization", &format!("Basic {basic}"));
-            } else {
-                form.push_str(&format!("&client_secret={}", urlencode(secret)));
+        let tokens = match Self::post_token(&token_ep, &client, &client_id, form) {
+            Ok(t) => t,
+            Err((0, e)) => {
+                log("bridge", &format!("token exchange failed: {e}"));
+                return None;
             }
-        }
-        let resp = match req.send_string(&form) {
-            Ok(r) => r,
-            Err(ureq::Error::Status(code, r)) => {
-                let summary = error_summary(r);
+            Err((code, summary)) => {
                 log("bridge", &format!("token exchange refused: HTTP {code} {summary}"));
                 // A client the server no longer knows is dropped, so the next start registers again.
                 if summary.contains("invalid_client") {
@@ -333,15 +330,82 @@ impl OAuth {
                 }
                 return None;
             }
-            Err(e) => {
-                log("bridge", &format!("token exchange failed: {e}"));
+        };
+        let access = tokens.get("access_token")?.as_str()?.to_string();
+        self.write(json!({ "tokens": tokens }));
+        log("bridge", &format!("signed in (renewable: {})", tokens.get("refresh_token").is_some()));
+        Some(access)
+    }
+
+    // Gets a new access token with the saved refresh token, without the browser. Returns None when
+    // there is no refresh token or the renewal fails. A refresh token the server refuses is dropped
+    // so it is not tried again; a network failure keeps it for the next time.
+    fn refresh(&self, resource_metadata: Option<&str>) -> Option<String> {
+        let data = self.read();
+        let old = data.get("tokens")?.clone();
+        let refresh = old.get("refresh_token")?.as_str()?.to_string();
+        let client = data.get("client")?.clone();
+        let client_id = client.get("client_id")?.as_str()?.to_string();
+        let Some(ep) = self.discover(resource_metadata) else {
+            log("bridge", "token renewal skipped: could not find the server's sign-in settings");
+            return None;
+        };
+        let form = format!(
+            "grant_type=refresh_token&refresh_token={}&client_id={}&resource={}",
+            urlencode(&refresh),
+            urlencode(&client_id),
+            urlencode(&self.server_url),
+        );
+        let mut tokens = match Self::post_token(&ep.token, &client, &client_id, form) {
+            Ok(t) => t,
+            Err((code, summary)) => {
+                log("bridge", &format!("token renewal failed: HTTP {code} {summary}; signing in with the browser"));
+                if code == 400 || code == 401 {
+                    let mut dropped = old;
+                    if let Some(o) = dropped.as_object_mut() {
+                        o.remove("refresh_token");
+                    }
+                    self.write(json!({ "tokens": dropped }));
+                }
                 return None;
             }
         };
-        let tokens: Value = serde_json::from_str(&resp.into_string().ok()?).ok()?;
         let access = tokens.get("access_token")?.as_str()?.to_string();
+        // A server that keeps the same refresh token leaves it out of the reply; keep the old one.
+        if tokens.get("refresh_token").is_none() {
+            if let Some(o) = tokens.as_object_mut() {
+                o.insert("refresh_token".into(), json!(refresh));
+            }
+        }
         self.write(json!({ "tokens": tokens }));
+        log("bridge", "renewed the sign-in without the browser");
         Some(access)
+    }
+
+    // Posts a form to the token endpoint, authenticating the way the client registered. Err carries
+    // the HTTP status (0 when no answer came back) and a short reason.
+    fn post_token(token_ep: &str, client: &Value, client_id: &str, mut form: String) -> Result<Value, (u16, String)> {
+        let secret = client.get("client_secret").and_then(|v| v.as_str()).map(String::from);
+        let method = client.get("token_endpoint_auth_method").and_then(|v| v.as_str()).unwrap_or("");
+        let mut req = Self::agent().post(token_ep).set("content-type", "application/x-www-form-urlencoded");
+        if let Some(secret) = &secret {
+            if method == "client_secret_basic" {
+                let pair = format!("{}:{}", urlencode(client_id), urlencode(secret));
+                let basic = base64::engine::general_purpose::STANDARD.encode(pair);
+                req = req.set("authorization", &format!("Basic {basic}"));
+            } else {
+                form.push_str(&format!("&client_secret={}", urlencode(secret)));
+            }
+        }
+        match req.send_string(&form) {
+            Ok(r) => r
+                .into_string()
+                .ok()
+                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                .ok_or((0, "unreadable reply".into())),
+            Err(ureq::Error::Status(code, r)) => Err((code, error_summary(r))),
+            Err(e) => Err((0, e.to_string())),
+        }
     }
 }
 
@@ -591,6 +655,89 @@ mod tests {
         assert_eq!(o.authorize(None, None), None);
         assert!(started.elapsed() < Duration::from_secs(3), "took {:?}", started.elapsed());
         assert!(asked.load(std::sync::atomic::Ordering::SeqCst) > 0, "the waiting bridge ran the sign-in itself");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // A sign-in server for renewal tests: publishes its settings and answers the token endpoint.
+    // `accept` is the refresh token it takes; every token request body is kept in `bodies`.
+    fn fake_token_server(accept: &'static str) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        let fake = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let origin = format!("http://127.0.0.1:{}", fake.server_addr().to_ip().unwrap().port());
+        let bodies = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = bodies.clone();
+        let base = origin.clone();
+        std::thread::spawn(move || {
+            for mut req in fake.incoming_requests() {
+                let url = req.url().to_string();
+                let (status, body) = if url == "/.well-known/oauth-authorization-server" {
+                    let meta = json!({
+                        "issuer": base,
+                        "authorization_endpoint": format!("{base}/authorize"),
+                        "token_endpoint": format!("{base}/token"),
+                    });
+                    (200, meta.to_string())
+                } else if url == "/token" {
+                    let mut form = String::new();
+                    let _ = std::io::Read::read_to_string(req.as_reader(), &mut form);
+                    seen.lock().unwrap().push(form.clone());
+                    if form.contains("grant_type=refresh_token") && form.contains(&format!("refresh_token={accept}")) {
+                        (200, json!({ "access_token": "fresh-access", "token_type": "Bearer" }).to_string())
+                    } else {
+                        (400, json!({ "error": "invalid_grant" }).to_string())
+                    }
+                } else {
+                    (404, String::new())
+                };
+                let _ = req.respond(tiny_http::Response::from_string(body).with_status_code(status));
+            }
+        });
+        (origin, bodies)
+    }
+
+    fn signed_in_with_refresh_token(o: &OAuth, refresh: &str) {
+        o.write(json!({
+            "client": {
+                "client_id": "client-1",
+                "client_secret": "secret-1",
+                "token_endpoint_auth_method": "client_secret_post",
+            },
+            "tokens": { "access_token": "expired-access", "refresh_token": refresh },
+        }));
+    }
+
+    #[test]
+    fn an_expired_sign_in_is_renewed_without_the_browser() {
+        // The server refused "expired-access"; with a refresh token saved, the bridge renews it and
+        // never opens a sign-in page (a no-op test browser would leave authorize waiting, then None).
+        std::env::set_var("CMM_TEST_BROWSER", if cfg!(windows) { "rem" } else { "true" });
+        let (origin, bodies) = fake_token_server("refresh-1");
+        let (mut o, dir) = temp_oauth("renew");
+        o.server_url = format!("{origin}/mcp");
+        o.wait = Duration::from_secs(2);
+        signed_in_with_refresh_token(&o, "refresh-1");
+
+        assert_eq!(o.authorize(None, Some("expired-access")).as_deref(), Some("fresh-access"));
+        let saved = o.read();
+        assert_eq!(saved["tokens"]["access_token"], "fresh-access");
+        // The server sent no new refresh token, so the old one is kept for the next renewal.
+        assert_eq!(saved["tokens"]["refresh_token"], "refresh-1");
+        let sent = bodies.lock().unwrap().join("\n");
+        assert!(sent.contains("grant_type=refresh_token"), "{sent}");
+        assert!(sent.contains("client_secret=secret-1"), "the secret goes with the renewal: {sent}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_refused_refresh_token_is_dropped() {
+        let (origin, _) = fake_token_server("some-other-token");
+        let (mut o, dir) = temp_oauth("renew-refused");
+        o.server_url = format!("{origin}/mcp");
+        signed_in_with_refresh_token(&o, "refresh-old");
+
+        assert_eq!(o.refresh(None), None);
+        assert!(o.read()["tokens"].get("refresh_token").is_none(), "not tried again next time");
+        // Nothing left to renew with: the next attempt goes straight to the browser.
+        assert_eq!(o.refresh(None), None);
         let _ = std::fs::remove_dir_all(dir);
     }
 

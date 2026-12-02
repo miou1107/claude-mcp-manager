@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Signing in lasts**: a server sign-in such as OPS ends after about an hour, and Claude then opened the sign-in page again. The bridge now renews the sign-in in the background with the renewal token the server gave at sign-in, so the page opens only when the server refuses the renewal. Bridges renew one at a time, and a renewal token the server refuses is not tried again.
+- **The log shows what changed**: installing, editing or removing a server and restarting Claude from the page each add a line to the program log (server name, its host name and the Claude profile; never the full address, tokens or account emails), and so do signing in and renewing a sign-in. A problem report, which carries the end of the log, now shows what was changed and when.
 - **Updates arrive within an hour**: Claude used to look for a new version at most once a day, and only when it started a server, so a Claude left open all day waited until the next restart. It now looks at most once an hour, also while Claude stays open; all the servers on one computer share that one check. A check that fails (no network, or GitHub busy) also waits an hour before the next try.
 
 ## [0.1.12] - 2026-12-02

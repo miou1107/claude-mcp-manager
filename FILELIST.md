@@ -52,7 +52,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `tests/windows_icon.rs` | Windows only: fails when the built program carries no icon |
 | `rust/main.rs` | Entry point: manager page (no arguments) or `bridge <url> [--profile=<id>]` |
 | `rust/manager.rs` | Manager mode: self-install, local server, browser, idle exit, latest-release lookup |
-| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, embeds the page |
+| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, embeds the page; logs every change made from the page |
 | `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage, then IndexedDB |
 | `rust/leveldb.rs` | Read-only LevelDB reader (log and snappy-compressed table files) |
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; backups |
@@ -60,7 +60,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE) |
 | `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) |
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
-| `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server |
+| `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server; refresh-token renewal |
 | `rust/claude_app.rs` | Quit and reopen Claude Desktop |
 | `rust/install.rs` | Copy the program into the install folder; Windows swap |
 | `rust/updater.rs` | GitHub Releases check (at most hourly per computer), Ed25519 signature and checksum verification, in-place swap |
