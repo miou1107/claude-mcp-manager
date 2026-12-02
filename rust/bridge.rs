@@ -250,6 +250,10 @@ impl Remote {
                 }
             }
             "ping" => self.send(json!({ "jsonrpc": "2.0", "id": id, "result": {} })),
+            "server/discover" => self.send(json!({
+                "jsonrpc": "2.0", "id": id,
+                "error": { "code": -32601, "message": "Method not found: server/discover" }
+            })),
             _ => {
                 if id.as_ref().map(|i| !i.is_null()).unwrap_or(false) {
                     self.send(json!({
@@ -268,6 +272,13 @@ impl Remote {
             if let Some(id) = msg.get("id") {
                 let later_page = msg.get("params").and_then(|p| p.get("cursor")).map(|c| !c.is_null()).unwrap_or(false);
                 self.tool_lists.lock().unwrap().insert(id.to_string(), later_page);
+            }
+        }
+        // Remember the first initialize so a retry or a reconnect can replay it.
+        if msg.get("method").and_then(|m| m.as_str()) == Some("initialize") {
+            let mut init = self.init_request.lock().unwrap();
+            if init.is_none() {
+                *init = Some(msg.clone());
             }
         }
         // Remember the initialized notification so it can be replayed after a reconnect.
@@ -333,8 +344,9 @@ impl Remote {
     // The first message decides the connection. It is normally `initialize`.
     fn first_message(&self, msg: &Value) {
         let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
-        if method == "initialize" {
-            *self.init_request.lock().unwrap() = Some(msg.clone());
+        if method == "server/discover" {
+            self.discover_probe(msg);
+            return;
         }
         match self.try_connect(&msg.to_string(), true) {
             Ok(()) => self.mark_connected(),
@@ -344,6 +356,39 @@ impl Remote {
                 // Keep Claude's session alive by answering this first message locally.
                 self.handle_down(msg, r);
             }
+        }
+    }
+
+    // Newer Claude versions send `server/discover` before `initialize`. A session-based server (OPS)
+    // refuses it with HTTP 400 because no session exists yet, and a server that does not know the
+    // method answers with a JSON-RPC error. Neither says whether the server is reachable, so pass the
+    // answer on (or "method not found") and let `initialize` decide the connection. Only a real
+    // `result` means the server speaks the new protocol and is connected.
+    fn discover_probe(&self, msg: &Value) {
+        let not_found = || {
+            if let Some(id) = msg.get("id").filter(|i| !i.is_null()) {
+                self.send(json!({
+                    "jsonrpc": "2.0", "id": id,
+                    "error": { "code": -32601, "message": "Method not found: server/discover" }
+                }));
+            }
+        };
+        let resp = match self.post(&msg.to_string()) {
+            Ok(resp) => resp,
+            Err(e) => {
+                log("bridge", &format!("server/discover not supported ({}); waiting for initialize", reason(&e)));
+                not_found();
+                return;
+            }
+        };
+        let replies = read_messages(resp);
+        if let Some(ok) = replies.iter().find(|v| v.get("result").is_some()) {
+            self.send_out(ok);
+            self.mark_connected();
+        } else if let Some(err) = replies.iter().find(|v| v.get("error").is_some()) {
+            self.send_out(err);
+        } else {
+            not_found();
         }
     }
 
@@ -422,6 +467,30 @@ impl Remote {
             log("bridge", &format!("update check: {r}"));
         });
     }
+}
+
+// Every JSON-RPC message in a Streamable-HTTP response, whether plain JSON or an SSE stream.
+fn read_messages(resp: ureq::Response) -> Vec<Value> {
+    if resp.status() == 202 {
+        return Vec::new();
+    }
+    let sse = resp.header("content-type").unwrap_or("").to_lowercase().contains("text/event-stream");
+    let mut body = String::new();
+    let _ = resp.into_reader().take(16 * 1024 * 1024).read_to_string(&mut body);
+    if !sse {
+        return serde_json::from_str::<Value>(&body).into_iter().collect();
+    }
+    let mut out = Vec::new();
+    for event in body.split("\n\n") {
+        let data: Vec<&str> = event
+            .lines()
+            .filter_map(|l| l.strip_prefix("data:").map(|d| d.trim_start()))
+            .collect();
+        if let Ok(v) = serde_json::from_str::<Value>(&data.join("\n")) {
+            out.push(v);
+        }
+    }
+    out
 }
 
 fn host(url: &str) -> String {

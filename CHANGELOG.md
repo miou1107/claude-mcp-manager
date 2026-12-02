@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Newer Claude Code connects to servers like OPS**: Claude Code 2.1.3xx sends a discovery probe before it connects. A server that keeps a session, such as OPS, refuses that probe, and the bridge took the refusal as "cannot connect": Claude listed only the `connection_status` tool and calling it failed with "no initialize to replay". The bridge now answers the probe with "method not found" and lets the normal connection decide, so Claude lists the server's own tools again.
+
 ## [0.1.7] - 2026-12-02
 
 - **Sign-in to servers like OPS**: a server that publishes its sign-in settings the standard way under a path (for example `https://host/.well-known/oauth-authorization-server/mcp-oauth`) or only accepts clients with a secret used to stop before the browser opened, so the user never saw a sign-in page. The manager now finds those settings, registers with a secret when the server requires one, and sends it when it finishes the sign-in. Servers that signed in before keep working the same way.

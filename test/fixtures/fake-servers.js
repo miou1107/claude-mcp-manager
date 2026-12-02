@@ -43,6 +43,34 @@ export async function startStreamable() {
   return { url: `http://127.0.0.1:${port}/mcp`, close: () => srv.close() };
 }
 
+// Streamable HTTP that keeps a session, like OPS: any request other than initialize that arrives
+// without a session id is refused with HTTP 400.
+export async function startStatefulStreamable() {
+  const sessions = new Map();
+  const srv = http.createServer(async (req, res) => {
+    if (!(req.url.startsWith("/mcp") && req.method === "POST")) return res.writeHead(405).end();
+    const body = await readBody(req);
+    const msg = body ? JSON.parse(body) : undefined;
+    const sid = req.headers["mcp-session-id"];
+    let t = sid && sessions.get(sid);
+    if (!t && msg?.method !== "initialize") {
+      return res.writeHead(400, { "content-type": "application/json" })
+        .end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Bad Request: Missing session ID" } }));
+    }
+    if (!t) {
+      t = new StreamableHTTPServerTransport({
+        sessionIdGenerator: () => crypto.randomUUID(),
+        enableJsonResponse: true,
+        onsessioninitialized: (id) => sessions.set(id, t),
+      });
+      await mcp().connect(t);
+    }
+    await t.handleRequest(req, res, msg);
+  });
+  const port = await listen(srv);
+  return { url: `http://127.0.0.1:${port}/mcp`, close: () => { srv.closeAllConnections(); srv.close(); } };
+}
+
 export async function startSseOnly() {
   const sessions = new Map();
   const srv = http.createServer(async (req, res) => {

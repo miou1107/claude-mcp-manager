@@ -7,7 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { startStreamable, startSseOnly, startOAuth, startLocalFileServer } from "./fixtures/fake-servers.js";
+import { startStreamable, startStatefulStreamable, startSseOnly, startOAuth, startLocalFileServer } from "./fixtures/fake-servers.js";
+import { spawn } from "node:child_process";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const MAIN = path.join(ROOT, "src", "main.js");
@@ -224,3 +225,47 @@ test("remembers marked parameters across tools/list pages", { skip: !BIN }, asyn
     remote.close();
   }
 });
+
+// Claude Code 2.1.3xx sends `server/discover` before `initialize`. A session-based server such as OPS
+// answers that probe with HTTP 400, a stateless one with a JSON-RPC error. Neither may take the bridge
+// offline or count as connected: `initialize` must still reach the server.
+for (const [kind, start] of [["session-based", startStatefulStreamable], ["stateless", startStreamable]]) {
+  test(`a discovery probe before initialize does not take the bridge offline (${kind} server)`, rustOnly, async () => {
+    const remote = await start();
+    const child = spawn(BIN, ["bridge", remote.url], {
+      env: { ...process.env, CMM_TEST_INSTALL_DIR: tmp(), CMM_NO_UPDATE: "1" },
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+    const replies = new Map();
+    let buf = "";
+    child.stdout.on("data", (d) => {
+      buf += d;
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        if (line.trim()) { const m = JSON.parse(line); if (m.id !== undefined) replies.set(String(m.id), m); }
+      }
+    });
+    const waitFor = async (id) => {
+      for (let n = 0; n < 100 && !replies.has(id); n++) await new Promise((r) => setTimeout(r, 50));
+      return replies.get(id);
+    };
+    const send = (m) => child.stdin.write(JSON.stringify(m) + "\n");
+    try {
+      send({ jsonrpc: "2.0", id: "probe-1", method: "server/discover", params: {} });
+      const probe = await waitFor("probe-1");
+      assert.equal(probe?.error?.code, -32601, "the probe should get method-not-found");
+      send({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "c", version: "1" } } });
+      const init = await waitFor("0");
+      assert.equal(init?.result?.serverInfo?.name, "fake-remote");
+      send({ jsonrpc: "2.0", method: "notifications/initialized" });
+      send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+      const list = await waitFor("1");
+      assert.deepEqual(list?.result?.tools?.map((t) => t.name), ["echo"]);
+    } finally {
+      child.kill();
+      remote.close();
+    }
+  });
+}
