@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **One-line install without the first-launch warning**: on a Mac, `curl -fsSL https://miou1107.github.io/claude-mcp-manager/install.sh | bash` in Terminal; on Windows, `irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex` in PowerShell. Each downloads the latest release, checks it against the release's SHA256SUMS and opens it, without the "cannot verify the developer" or "Windows protected your PC" prompt, because a file downloaded from the command line is not marked as coming from the internet. The Mac app is placed in `~/Applications`; on Windows the program is added to the Start menu. Downloading from the release page still works as before.
+
 ## [0.1.10] - 2026-12-02
 
 - **Installed window and first steps**: right after the program installs itself, Mac and Windows show an "Installed" window that says the browser will open the manager page, where the MCP servers are installed. Clicking **Open page** opens it, and that first page lists three steps: install the MCP servers you need, reopen Claude, then use them in a chat.

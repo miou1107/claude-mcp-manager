@@ -59,3 +59,61 @@ jobs:
             target/release/claude-mcp-manager
             target/release/claude-mcp-manager.exe
           if-no-files-found: ignore
+
+  # Runs the one-line installers from docs/ against the latest published release, the way a user
+  # would: the download must match SHA256SUMS, must not carry the "downloaded from the internet"
+  # mark (which is what triggers SmartScreen / Gatekeeper), and the program must install itself.
+  installer-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell   # Windows PowerShell 5.1, the one every Windows 10/11 machine has
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install with docs/install.ps1
+        env:
+          CMM_NO_BROWSER: "1"
+          CMM_NO_UPDATE: "1"
+          CMM_NO_NOTICE: "1"
+        run: |
+          Get-Content docs/install.ps1 -Raw | Invoke-Expression
+          $dl = Join-Path $env:TEMP 'claude-mcp-manager-install\claude-mcp-manager-win-x64.exe'
+          $installed = Join-Path $env:LOCALAPPDATA 'claude-mcp-manager\claude-mcp-manager.exe'
+          $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Claude MCP Manager.lnk'
+          if (-not (Test-Path $dl)) { throw 'not downloaded' }
+          if (Get-Item $dl -Stream Zone.Identifier -ErrorAction SilentlyContinue) { throw 'download carries the internet mark' }
+          if (-not (Test-Path $installed)) { throw 'program did not install itself' }
+          if (-not (Test-Path $lnk)) { throw 'no Start menu entry' }
+          Write-Host "ok: no internet mark, installed, Start menu entry present"
+          Get-Process claude-mcp-manager -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: A download that does not match SHA256SUMS is refused
+        run: |
+          $srv = Join-Path $env:RUNNER_TEMP 'fake'
+          New-Item -ItemType Directory -Force -Path $srv | Out-Null
+          Set-Content -Path (Join-Path $srv 'claude-mcp-manager-win-x64.exe') -Value 'not the program'
+          Set-Content -Path (Join-Path $srv 'SHA256SUMS') -Value "version x`n0000000000000000000000000000000000000000000000000000000000000000  claude-mcp-manager-win-x64.exe"
+          $p = Start-Process python -ArgumentList '-m','http.server','8765','--directory',$srv -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          Remove-Item -Force -Recurse (Join-Path $env:TEMP 'claude-mcp-manager-install') -ErrorAction SilentlyContinue
+          $env:CMM_INSTALL_BASE = 'http://127.0.0.1:8765'
+          $out = Get-Content docs/install.ps1 -Raw | Invoke-Expression 6>&1 | Out-String
+          Stop-Process $p -Force
+          Write-Host $out
+          if ($out -notmatch 'does not match SHA256SUMS') { throw 'mismatch was not reported' }
+          if (Test-Path (Join-Path $env:TEMP 'claude-mcp-manager-install\claude-mcp-manager-win-x64.exe')) { throw 'mismatched file was kept' }
+
+  installer-macos:
+    runs-on: macos-latest
+    continue-on-error: true   # macOS runners are often unavailable; see the note at the top
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install with docs/install.sh
+        run: |
+          set -e
+          DEST="$RUNNER_TEMP/apps"
+          CMM_INSTALL_DEST="$DEST" CMM_INSTALL_NO_OPEN=1 bash docs/install.sh
+          APP="$DEST/Claude MCP Manager.app"
+          if xattr -lr "$APP" | grep -q com.apple.quarantine; then echo "app carries the quarantine mark"; exit 1; fi
+          "$APP/Contents/MacOS/claude-mcp-manager" --version
