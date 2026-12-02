@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Homepage and README show the app itself**: the homepage (English and Traditional Chinese) and the README now show screenshots of the marketplace, custom install, the installed-server status and the account picker beside each feature, instead of number cards. The answers about what the app connects to and about files on this computer now match what the app does.
+
 ## [0.1.9] - 2026-12-02
 
 - **The account picker shows the account each Claude is signed in to now**: a Claude that had once been signed in to another account still showed that old email, because newer Claude builds stopped updating the place the manager read it from. The manager now reads the account Claude keeps for the current sign-in first, so the picker matches the email shown inside Claude. A leftover Claude folder that holds only a settings file and that Claude never opened, such as `Claude-3p`, is no longer listed. The picker's label now reads "My Claude account".
