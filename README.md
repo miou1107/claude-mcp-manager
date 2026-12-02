@@ -28,6 +28,8 @@ irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex
 ```
 
 When the **Installed** window appears, click **Open page** and the manager opens in your browser.
+The installer also prints that it is done and you can close the terminal window; to open the manager
+again later, use the Start menu (Windows) or the Applications folder / Launchpad (macOS).
 The command downloads the latest release, checks it against the release's `SHA256SUMS` and opens it.
 The program then installs itself into a fixed folder in your user account:
 
