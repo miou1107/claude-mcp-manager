@@ -452,7 +452,9 @@ impl Remote {
     }
 
     // Claude starts the bridge every time it opens, so this is how people who never reopen the
-    // manager page get updates. Runs at most once a day, only after the connection is up.
+    // manager page get updates. Starts once the connection is up, then keeps looking for as long as
+    // Claude keeps the bridge running, so a Claude left open all day still updates. The shared
+    // last-update-check record limits the whole computer to one check per CHECK_EVERY_MS.
     fn update_check_once(&self) {
         if self.update_checked.swap(true, Ordering::SeqCst) {
             return;
@@ -461,12 +463,12 @@ impl Remote {
             return;
         }
         let dir = self.install_dir.clone();
-        if !crate::updater::should_check(&dir) {
-            return;
-        }
-        std::thread::spawn(move || {
-            let r = crate::updater::check_for_update(crate::version::VERSION);
-            log("bridge", &format!("update check: {r}"));
+        std::thread::spawn(move || loop {
+            if crate::updater::should_check(&dir) {
+                let r = crate::updater::check_for_update(crate::version::VERSION);
+                log("bridge", &format!("update check: {r}"));
+            }
+            std::thread::sleep(Duration::from_secs(10 * 60));
         });
     }
 }
