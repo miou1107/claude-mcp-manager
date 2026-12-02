@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Signing in to OPS works again after 0.1.11**: 0.1.11 gave each Claude account its own sign-in, and with it a different callback port, so the address the browser returns to changed (for example from port 33540 to 33872). OPS only accepts return addresses it already knows, so it refused every new sign-in with "redirect_uri not allowed" and Claude opened the sign-in page again every few minutes. The callback port now comes from the server address alone, so every account uses the same return address it had before; each account still keeps its own sign-in.
+
 ## [0.1.11] - 2026-12-02
 
 - **Each Claude account signs in on its own**: two Claude accounts on one computer (for example a work and a personal one) that installed the same server shared one sign-in, so the second account silently used the first one's login. Servers installed or edited from now on remember which account they belong to, and each account signs in once for itself. Servers installed with an earlier version keep the sign-in they have. If two accounts already share one, edit that server once in one of the accounts: it then asks that account to sign in for itself.
