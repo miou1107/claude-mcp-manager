@@ -11,7 +11,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const REPO: &str = "miou1107/claude-mcp-manager";
 const API: &str = "https://api.github.com";
-const DAY_MS: u64 = 24 * 3600 * 1000;
+// How often this computer asks GitHub for a newer release. All bridges and the page share one
+// record (last-update-check.json), so together they check at most this often.
+pub const CHECK_EVERY_MS: u64 = 3600 * 1000;
 const LOCK_STALE_MS: u64 = 10 * 60 * 1000;
 
 fn now_ms() -> u64 {
@@ -42,7 +44,7 @@ pub fn should_check(dir: &Path) -> bool {
         .ok()
         .and_then(|v| v.get("at").and_then(|x| x.as_u64()))
         .unwrap_or(0);
-    now_ms().saturating_sub(at) >= DAY_MS
+    now_ms().saturating_sub(at) >= CHECK_EVERY_MS
 }
 
 fn mark_checked(dir: &Path) {
@@ -155,11 +157,13 @@ pub fn check_for_update(running_version: &str) -> String {
     let Some(name) = asset_name() else {
         return "unsupported_platform".into();
     };
+    // Recorded before asking, so a failed or rate-limited request also waits CHECK_EVERY_MS, and
+    // bridges starting together do not all ask at once.
+    mark_checked(&dir);
     let release = match latest_release() {
         Ok(r) => r,
         Err(e) => return format!("release_check_failed: {e}"),
     };
-    mark_checked(&dir);
 
     let tag = release.get("tag_name").and_then(|v| v.as_str()).unwrap_or("");
     let have = || current_version(&dir, running_version);
@@ -316,6 +320,19 @@ mod tests {
     #[test]
     fn current_version_without_a_record_is_the_running_version() {
         assert_eq!(current_version(&tmp(), "0.1.1"), "0.1.1");
+    }
+
+    #[test]
+    fn checks_again_after_an_hour_not_a_day() {
+        let d = tmp();
+        assert!(should_check(&d), "no record yet");
+        mark_checked(&d);
+        assert!(!should_check(&d), "just checked");
+        let at = |ago: u64| std::fs::write(check_file(&d), format!("{{\"at\":{}}}", now_ms() - ago)).unwrap();
+        at(59 * 60 * 1000);
+        assert!(!should_check(&d), "59 minutes ago");
+        at(61 * 60 * 1000);
+        assert!(should_check(&d), "61 minutes ago");
     }
 
     #[test]

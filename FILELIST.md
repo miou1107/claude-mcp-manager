@@ -63,7 +63,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server |
 | `rust/claude_app.rs` | Quit and reopen Claude Desktop |
 | `rust/install.rs` | Copy the program into the install folder; Windows swap |
-| `rust/updater.rs` | GitHub Releases check, Ed25519 signature and checksum verification, in-place swap |
+| `rust/updater.rs` | GitHub Releases check (at most hourly per computer), Ed25519 signature and checksum verification, in-place swap |
 | `rust/selfcheck.rs` | After-install checks: installed, config found, each server reachable or needs sign-in |
 | `rust/release_key.rs` | Public key that release checksum lists must be signed with |
 | `rust/version.rs` | Running version (from Cargo.toml at build time) |

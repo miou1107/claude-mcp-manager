@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Updates arrive within an hour**: Claude used to look for a new version at most once a day, and only when it started a server, so a Claude left open all day waited until the next restart. It now looks at most once an hour, also while Claude stays open; all the servers on one computer share that one check. A check that fails (no network, or GitHub busy) also waits an hour before the next try.
+
 ## [0.1.12] - 2026-12-02
 
 - **The Windows program shows its icon**: File Explorer, the taskbar and the Start menu showed the default program icon for Claude MCP Manager on Windows, because the icon file was never put into the program. The Windows build now carries the same icon as the Mac app, and a test fails if a Windows build is ever made without it.
