@@ -25,8 +25,13 @@
     try {
         if (-not [Environment]::Is64BitOperatingSystem) { Fail 'only 64-bit Windows is supported.' }
 
-        # Kept after the run: the program is still running from this file while it installs itself.
-        $dir = Join-Path $env:TEMP 'claude-mcp-manager-install'
+        # The program keeps running from the downloaded file (it serves the manager page), so a file
+        # from an earlier run can still be in use. Each run downloads into a folder of its own and
+        # clears the earlier folders it can.
+        $root = Join-Path $env:TEMP 'claude-mcp-manager-install'
+        New-Item -ItemType Directory -Force -Path $root | Out-Null
+        Get-ChildItem -Path $root -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+        $dir = Join-Path $root ([guid]::NewGuid().ToString('N').Substring(0, 8))
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         $exe  = Join-Path $dir $asset
         $sums = Join-Path $dir 'SHA256SUMS'
@@ -44,7 +49,7 @@
         }
         $have = (Get-FileHash -Algorithm SHA256 -Path $exe).Hash.ToLower()
         if (-not $want -or $want -ne $have) {
-            Remove-Item -Force $exe
+            Remove-Item -Recurse -Force $dir
             Fail 'the download does not match SHA256SUMS; nothing was installed.'
         }
 

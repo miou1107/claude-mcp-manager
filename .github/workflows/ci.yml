@@ -77,16 +77,23 @@ jobs:
           CMM_NO_UPDATE: "1"
           CMM_NO_NOTICE: "1"
         run: |
+          $root = Join-Path $env:TEMP 'claude-mcp-manager-install'
           Get-Content docs/install.ps1 -Raw | Invoke-Expression
-          $dl = Join-Path $env:TEMP 'claude-mcp-manager-install\claude-mcp-manager-win-x64.exe'
+          $dl = Get-ChildItem -Path $root -Recurse -Filter claude-mcp-manager-win-x64.exe | Select-Object -First 1
           $installed = Join-Path $env:LOCALAPPDATA 'claude-mcp-manager\claude-mcp-manager.exe'
           $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Claude MCP Manager.lnk'
-          if (-not (Test-Path $dl)) { throw 'not downloaded' }
-          if (Get-Item $dl -Stream Zone.Identifier -ErrorAction SilentlyContinue) { throw 'download carries the internet mark' }
+          if (-not $dl) { throw 'not downloaded' }
+          if (Get-Item $dl.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue) { throw 'download carries the internet mark' }
           if (-not (Test-Path $installed)) { throw 'program did not install itself' }
           if (-not (Test-Path $lnk)) { throw 'no Start menu entry' }
           Write-Host "ok: no internet mark, installed, Start menu entry present"
-          Get-Process claude-mcp-manager -ErrorAction SilentlyContinue | Stop-Process -Force
+          # Running the command again while the manager is still open (from the first download) must work.
+          $env:CMM_INSTALL_NO_OPEN = '1'
+          $again = Get-Content docs/install.ps1 -Raw | Invoke-Expression 6>&1 | Out-String
+          Remove-Item Env:CMM_INSTALL_NO_OPEN
+          Write-Host $again
+          if ($again -notmatch 'Downloaded and checked') { throw 'running the command again failed while the manager was open' }
+          Get-Process claude-mcp-manager, claude-mcp-manager-win-x64 -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: A download that does not match SHA256SUMS is refused
         run: |
           $srv = Join-Path $env:RUNNER_TEMP 'fake'
@@ -100,13 +107,15 @@ jobs:
             try { Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/SHA256SUMS' | Out-Null; $up = $true } catch { Start-Sleep -Milliseconds 500 }
           }
           if (-not $up) { throw 'local test server did not start' }
-          Remove-Item -Force -Recurse (Join-Path $env:TEMP 'claude-mcp-manager-install') -ErrorAction SilentlyContinue
+          $root = Join-Path $env:TEMP 'claude-mcp-manager-install'
+          Remove-Item -Force -Recurse $root -ErrorAction SilentlyContinue
+          $before = @(Get-ChildItem -Path $root -Recurse -Filter *.exe -ErrorAction SilentlyContinue).Count
           $env:CMM_INSTALL_BASE = 'http://127.0.0.1:8765'
           $out = Get-Content docs/install.ps1 -Raw | Invoke-Expression 6>&1 | Out-String
           Stop-Process $p -Force
           Write-Host $out
           if ($out -notmatch 'does not match SHA256SUMS') { throw 'mismatch was not reported' }
-          if (Test-Path (Join-Path $env:TEMP 'claude-mcp-manager-install\claude-mcp-manager-win-x64.exe')) { throw 'mismatched file was kept' }
+          if (@(Get-ChildItem -Path $root -Recurse -Filter *.exe -ErrorAction SilentlyContinue).Count -gt $before) { throw 'mismatched file was kept' }
 
   installer-macos:
     runs-on: macos-latest
