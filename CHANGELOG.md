@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-02
+
 - **Sign-in to servers like OPS**: a server that publishes its sign-in settings the standard way under a path (for example `https://host/.well-known/oauth-authorization-server/mcp-oauth`) or only accepts clients with a secret used to stop before the browser opened, so the user never saw a sign-in page. The manager now finds those settings, registers with a secret when the server requires one, and sends it when it finishes the sign-in. Servers that signed in before keep working the same way.
 
 ## [0.1.6] - 2026-12-01
