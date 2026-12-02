@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-03
+
 - **Restart Claude works on Windows**: pressing **Restart Claude** closed Claude but never opened it again, and the banner said "Claude did not reopen. Please open Claude yourself." The page checks that Claude has closed by listing its running processes, and once none were left that check reported a failure (PowerShell ends with an error when it finds no process), so the page took "closed" for "cannot tell" and stopped. The check now treats "no Claude running" as closed, and Claude reopens. A test on Windows fails if the check ever reads "nothing running" as a failure again.
 
 ## [0.1.14] - 2026-12-03
