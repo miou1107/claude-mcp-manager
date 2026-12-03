@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `Cargo.lock` now records version 0.1.16; the bump commit had left it at 0.1.15. The published 0.1.16 programs already report 0.1.16.
+
 ## [0.1.16] - 2026-12-03
 
 - **Restart Claude works right after an update**: the page installs a new version on disk but keeps running the version it started with, so pressing **Restart Claude** right after **Update** still ran the old restart code, and on Windows the banner again said to open Claude yourself. When the installed copy is newer than the running page, that newer copy now does the restart.
