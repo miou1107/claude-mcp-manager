@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **"Signing in" no longer spins for minutes**: after clicking **Sign in**, a sign-in that failed or that the person never finished kept the tag on **Signing in** for 5 minutes. Now it ends as soon as the server sends the browser back with an error (for example the person declined, or the account may not use the server), and a sign-in started from the page ends after 2 minutes if the page is not finished. Clicking **Signing in** cancels it at once (its tooltip says **Cancel**). The tag then goes back to **Sign in**. The log says which of these happened.
+
 ## [1.0.0] - 2026-12-03
 
 - **"Checking" on the marketplace while the self-check runs**: when the page opened, installed servers on the marketplace (the company cards and the third-party list) showed no tag for several seconds, until the self-check answered, so it looked as if the sign-in state was missing. They now show **Checking** with a spinner, as the Installed list already did, and then the result: **Signed in**, **Sign in**, **Enter Key**, or **Problem** when the server cannot be reached.

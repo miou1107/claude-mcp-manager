@@ -89,6 +89,22 @@ fn find_entry(profile: &str, name: &str, exe: &std::path::Path) -> Option<(PathB
     Some((dir, entry))
 }
 
+// A sign-in started from the page that is not finished in this time ends, and the tag goes back to
+// "Sign in". The person can cancel sooner by clicking "Signing in".
+const PAGE_SIGN_IN_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
+
+// Ends a sign-in the page started (or one a bridge has open for the same server).
+fn cancel_sign_in(ctx: &Ctx, profile: &str, name: &str) -> Resp {
+    let Some((_, entry)) = find_entry(profile, name, &ctx.exe) else {
+        return json_resp(400, &json!({ "error": "unknown_entry" }));
+    };
+    let url = entry.source.clone().unwrap_or_default();
+    let oauth = crate::oauth::OAuth::new(&url, entry.profile.as_deref(), &platform::install_dir());
+    let reached = oauth.cancel_sign_in();
+    crate::util::log("manager", &format!("cancel sign-in to {} from the page (profile {profile:?}): {}", host_of(&url), if reached { "sent" } else { "no sign-in was waiting" }));
+    json_resp(200, &json!({ "cancelled": reached }))
+}
+
 // Opens the sign-in page for one entry: after it is installed, or when its tag says to sign in. The
 // browser sign-in can take minutes, so it runs on its own thread; the page sees it in signingIn.
 fn start_sign_in(ctx: &Ctx, profile: &str, name: &str) -> Resp {
@@ -103,7 +119,8 @@ fn start_sign_in(ctx: &Ctx, profile: &str, name: &str) -> Resp {
     crate::util::log("manager", &format!("sign in to {} from the page (profile {profile:?})", host_of(&url)));
     let signing = ctx.signing.clone();
     std::thread::spawn(move || {
-        let oauth = crate::oauth::OAuth::new(&url, entry.profile.as_deref(), &platform::install_dir());
+        let mut oauth = crate::oauth::OAuth::new(&url, entry.profile.as_deref(), &platform::install_dir());
+        oauth.set_wait(PAGE_SIGN_IN_WAIT);
         let old = oauth.access_token();
         let done = oauth.authorize(None, old.as_deref()).is_some();
         crate::util::log("manager", &format!("sign in to {}: {}", host_of(&url), if done { "done" } else { "not completed" }));
@@ -474,6 +491,7 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
             }
         }
         ("/api/signin", Method::Post) => start_sign_in(ctx, &s(&parsed, "profile"), &s(&parsed, "name")),
+        ("/api/signin/cancel", Method::Post) => cancel_sign_in(ctx, &s(&parsed, "profile"), &s(&parsed, "name")),
         ("/api/restart", Method::Post) => {
             let r = claude_app::restart_with_newest();
             crate::util::log("manager", &format!("restart Claude from page: {r}"));

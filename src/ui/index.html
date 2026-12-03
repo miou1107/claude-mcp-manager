@@ -1896,6 +1896,7 @@ const STR = {
     signInHint: "Sign in through the browser on first use",
     signInNow: "Sign in",
     signingIn: "Signing in",
+    cancelSignIn: "Cancel",
     signedIn: "Signed in",
     enterKey: "Enter Key",
     keyInvalid: "Key invalid",
@@ -2008,6 +2009,7 @@ const STR = {
     signInHint: "首次使用需瀏覽器登入",
     signInNow: "請先登入",
     signingIn: "登入中",
+    cancelSignIn: "取消",
     signedIn: "登入成功",
     enterKey: "請填 Key",
     keyInvalid: "Key 無效",
@@ -2230,7 +2232,15 @@ function isSigningIn(entry) { return (check().signingIn || []).includes(entry.na
 // works and needs neither shows none.
 function statusTag(entry, status) {
   if (!entry || entry.type !== "url") return null;
-  if (isSigningIn(entry)) return spinnerPill(T("signingIn"));
+  if (isSigningIn(entry)) {
+    // Clicking "Signing in" cancels it, for a sign-in page that was closed or failed.
+    const b = document.createElement("button"); b.type = "button"; b.className = "pill pill-muted";
+    b.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
+    b.lastChild.textContent = T("signingIn");
+    b.title = T("cancelSignIn"); b.setAttribute("aria-label", T("cancelSignIn"));
+    b.addEventListener("click", (ev) => { ev.stopPropagation(); cancelSignIn(entry); });
+    return b;
+  }
   // Until the self-check answers (it can take a few seconds), say so instead of showing nothing.
   if (check().running || !state.checks[state.profile]) return spinnerPill(T("checking"));
   if (status === "needs_signin") return actionPill(status, T("signInNow"), () => signIn(entry));
@@ -2503,6 +2513,12 @@ async function signIn(entry) {
     showError(err);
     return;
   }
+  watchSignIn(p);
+}
+async function cancelSignIn(entry) {
+  const p = state.profile;
+  try { await api("POST", "/api/signin/cancel", { profile: p, name: entry.name }); } catch (err) { showError(err); }
+  // The program drops the entry from signingIn once the sign-in has stopped; watchSignIn sees it.
   watchSignIn(p);
 }
 async function watchSignIn(p) {

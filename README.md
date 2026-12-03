@@ -47,7 +47,8 @@ The program then installs itself into a fixed folder in your user account:
    are interrupted. The page closes Claude and opens it again; if Claude does not close or does not
    reopen, the banner says to open Claude yourself.
 4. If the server needs a sign-in, installing it opens its sign-in page once. If you close that page,
-   the server shows **Sign in**; click it to open the page again. When a sign-in can no longer be
+   the server shows **Sign in**; click it to open the page again. While it reads **Signing in**, click
+   it to cancel; a sign-in not finished within 2 minutes ends by itself. When a sign-in can no longer be
    renewed, Claude asks in the chat whether to sign in again and opens the page only if you say yes.
    A sign-in is renewed in the background before it runs out. To find where a server keeps its
    sign-in settings, the manager asks the server first, so servers that keep them under their own
