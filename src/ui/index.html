@@ -1501,6 +1501,21 @@ button.pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset
 .report-note { color: var(--fg-muted); font-size: 13px; }
 #reportError:empty { display: none; }
 .report-sent { color: var(--ok-fg); font-weight: 600; text-align: center; }
+/* Screenshots in a problem report, prototype approved by the owner on 2026-12-03. */
+.report-field-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; }
+.report-field { font-size: 13px; font-weight: 600; color: var(--fg); }
+.report-count { font-size: 12.5px; color: var(--fg-muted); }
+.report-drop { border: 1.5px dashed var(--border); border-radius: 9px; padding: 14px 12px; text-align: center; background: var(--surface-subtle); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.report-drop[hidden] { display: none; }
+.report-drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.report-drop-main { font-size: 13.5px; font-weight: 600; }
+.report-drop-hint { font-size: 12.5px; color: var(--fg-muted); }
+.report-drop-hint kbd { font-family: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+.report-thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+.report-thumbs:empty { display: none; }
+.report-thumb { position: relative; width: 92px; height: 62px; border-radius: 7px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-subtle); }
+.report-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.report-thumb button { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(17,22,29,.72); color: #fff; font-size: 13px; line-height: 20px; padding: 0; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -1806,8 +1821,16 @@ button.pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset
       </button>
     </div>
     <textarea id="reportText" class="report-text" rows="4" data-i18n-ph="reportPh" aria-labelledby="reportDialogTitle"></textarea>
-    <span class="report-note" data-i18n="reportNote"></span>
+    <div class="report-field-row"><span class="report-field" data-i18n="reportShots"></span><span class="report-count" id="reportCount"></span></div>
+    <div class="report-thumbs" id="reportThumbs"></div>
+    <div class="report-drop" id="reportDrop">
+      <span class="report-drop-main" data-i18n="reportDrop"></span>
+      <span class="report-drop-hint" id="reportHint"></span>
+      <button type="button" class="btn btn-sm" id="reportPickBtn" data-i18n="reportPick"></button>
+      <input type="file" id="reportFile" accept="image/*" multiple hidden>
+    </div>
     <div id="reportError" class="field-error" aria-live="polite"></div>
+    <span class="report-note" data-i18n="reportNote"></span>
     <span id="reportSent" class="report-sent" role="status" data-i18n="reportSent" hidden></span>
     <div class="modal-foot">
       <button type="button" class="btn" data-close-modal data-i18n="cancel"></button>
@@ -1921,6 +1944,16 @@ const STR = {
     reportNote: "Your operating system, the tool version and the error log are sent with it",
     reportSend: "Send",
     reportSent: "Report sent",
+    reportShots: "Screenshots",
+    reportCountMax: (n) => "Up to " + n,
+    reportCount: (n, m) => n + " / " + m,
+    reportDrop: "Paste or drag a screenshot",
+    reportHintPre: "Press",
+    reportHintMid: "to take a screenshot, then",
+    reportPick: "Choose image",
+    reportRemove: "Remove image",
+    reportNotImage: "Only images can be attached",
+    reportTooMany: (n) => "Up to " + n + " screenshots",
   },
   zh: {
     title: "MCP 管理",
@@ -2023,6 +2056,16 @@ const STR = {
     reportNote: "送出時會附上作業系統、工具版本與錯誤紀錄",
     reportSend: "送出",
     reportSent: "已送出回報",
+    reportShots: "畫面截圖",
+    reportCountMax: (n) => "最多 " + n + " 張",
+    reportCount: (n, m) => n + " / " + m + " 張",
+    reportDrop: "貼上或拖曳截圖",
+    reportHintPre: "按",
+    reportHintMid: "截圖後按",
+    reportPick: "選擇圖片",
+    reportRemove: "移除圖片",
+    reportNotImage: "只能附上圖片",
+    reportTooMany: (n) => "最多附 " + n + " 張截圖",
   },
 };
 const LANG = /^zh/i.test(navigator.language || "") ? "zh" : "en";
@@ -2693,6 +2736,113 @@ document.querySelectorAll("[data-update-btn]").forEach((b) => b.addEventListener
 }));
 
 // Problem report: the program adds the system details and the log, then passes it on.
+// Up to 3 screenshots go with it, shrunk so the longer side is at most 1920 px.
+const SHOT_MAX = 3, SHOT_SIDE = 1920, SHOT_BYTES = 4 * 1024 * 1024;
+const shots = [];
+const SHOT_KEYS = /Mac/.test(navigator.platform) ? [["⌃", "⇧", "⌘", "4"], ["⌘", "V"], ""] : [["Win", "Shift", "S"], ["Ctrl", "V"], "＋"];
+(function renderShotHint() {
+  const hint = $("reportHint");
+  const keys = (list) => list.forEach((k, i) => {
+    if (i && SHOT_KEYS[2]) hint.append(SHOT_KEYS[2]);
+    const kbd = document.createElement("kbd");
+    kbd.textContent = k;
+    hint.append(kbd);
+  });
+  hint.append(T("reportHintPre") + " ");
+  keys(SHOT_KEYS[0]);
+  hint.append(" " + T("reportHintMid") + " ");
+  keys(SHOT_KEYS[1]);
+})();
+function renderShots() {
+  const box = $("reportThumbs");
+  box.textContent = "";
+  shots.forEach((src, i) => {
+    const t = document.createElement("div");
+    t.className = "report-thumb";
+    const img = document.createElement("img");
+    img.alt = "";
+    img.src = src;
+    const rm = document.createElement("button");
+    rm.type = "button";
+    rm.textContent = "×";
+    rm.setAttribute("aria-label", T("reportRemove"));
+    rm.addEventListener("click", () => { shots.splice(i, 1); $("reportError").textContent = ""; renderShots(); $("reportText").focus(); });
+    t.append(img, rm);
+    box.append(t);
+  });
+  $("reportCount").textContent = shots.length ? T("reportCount", shots.length, SHOT_MAX) : T("reportCountMax", SHOT_MAX);
+  $("reportDrop").hidden = shots.length >= SHOT_MAX;
+}
+// Draw the image at most 1920 px on its longer side; PNG unless that is over 4 MB, then JPEG,
+// made smaller until it fits.
+function shrinkShot(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = reject;
+    r.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const draw = (side, type) => {
+          const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(img.naturalWidth * k));
+          c.height = Math.max(1, Math.round(img.naturalHeight * k));
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          return type === "png" ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.85);
+        };
+        const fits = (url) => url.length * 0.75 <= SHOT_BYTES;
+        let url = draw(SHOT_SIDE, "png");
+        for (let side = SHOT_SIDE; !fits(url) && side >= 240; side = Math.round(side * 0.75)) url = draw(side, "jpeg");
+        if (fits(url)) resolve(url); else reject(new Error("too_large"));
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+let shotsPending = 0;
+async function addShots(files) {
+  $("reportError").textContent = "";
+  // Sending waits until every screenshot is ready, so none is left out.
+  shotsPending += 1;
+  $("reportSendBtn").disabled = true;
+  try { await addEach(files); } finally {
+    shotsPending -= 1;
+    if (!shotsPending) $("reportSendBtn").disabled = false;
+    // Keep the cursor in the dialog so the next paste lands there (after ×, Choose image or a drop).
+    $("reportText").focus();
+  }
+}
+async function addEach(files) {
+  for (const f of files) {
+    if (!f || !f.type.startsWith("image/")) { $("reportError").textContent = T("reportNotImage"); continue; }
+    if (shots.length >= SHOT_MAX) { $("reportError").textContent = T("reportTooMany", SHOT_MAX); break; }
+    try {
+      const url = await shrinkShot(f);
+      if (shots.length < SHOT_MAX) { shots.push(url); renderShots(); }
+    } catch { $("reportError").textContent = T("reportNotImage"); }
+  }
+}
+$("reportPickBtn").addEventListener("click", () => $("reportFile").click());
+$("reportFile").addEventListener("change", (e) => { addShots([...e.target.files]); e.target.value = ""; });
+document.addEventListener("paste", (e) => {
+  if (state.modal !== "report") return;
+  const items = [...(e.clipboardData?.items || [])];
+  // Excel and Word put a picture beside the text they copy; pasting into the text box keeps the text.
+  if (e.target === $("reportText") && items.some((i) => i.kind === "string" && i.type === "text/plain")) return;
+  const files = items.filter((i) => i.kind === "file").map((i) => i.getAsFile());
+  if (files.length) { e.preventDefault(); addShots(files); }
+});
+["dragenter", "dragover"].forEach((ev) => $("reportDrop").addEventListener(ev, (e) => { e.preventDefault(); $("reportDrop").classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => $("reportDrop").addEventListener(ev, (e) => {
+  e.preventDefault();
+  if (ev === "drop" || !$("reportDrop").contains(e.relatedTarget)) $("reportDrop").classList.remove("over");
+}));
+$("reportDrop").addEventListener("drop", (e) => addShots([...e.dataTransfer.files]));
+// A file dropped beside the drop area must not make the window open it.
+["dragover", "drop"].forEach((ev) => $("reportDialogBackdrop").addEventListener(ev, (e) => e.preventDefault()));
+renderShots();
 document.querySelectorAll("[data-report-btn]").forEach((b) => b.addEventListener("click", () => {
   closeModals();
   state.modal = "report";
@@ -2709,8 +2859,10 @@ $("reportSendBtn").addEventListener("click", async () => {
   $("reportError").textContent = "";
   $("reportSendBtn").disabled = true;
   try {
-    await api("POST", "/api/report", { message });
+    await api("POST", "/api/report", { message, screenshots: shots });
     $("reportText").value = "";
+    shots.length = 0;
+    renderShots();
     $("reportSent").hidden = false;
     setTimeout(() => { if (state.modal === "report") closeModals(); }, 1500);
   } catch {

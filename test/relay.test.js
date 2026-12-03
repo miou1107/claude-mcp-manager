@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { handler, issueFor, allow, resetLimits, assignees } from "../relay/server.mjs";
+import { handler, issueFor, allow, resetLimits, assignees, screenshotsOf } from "../relay/server.mjs";
 
 const sample = {
   message: "After installing a server it shows a problem",
@@ -62,7 +62,8 @@ async function post(server, body, headers = { "x-cmm-version": "0.1.9" }) {
 test("the relay files a report and refuses empty or unsigned ones", async () => {
   resetLimits();
   const filed = [];
-  const server = http.createServer(handler(async (issue) => { filed.push(issue); }));
+  // A smaller limit than the real 19 MB, so the refused body still fits in the socket buffers.
+  const server = http.createServer(handler(async (issue) => { filed.push(issue); }, undefined, 256 * 1024));
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   try {
     assert.equal((await post(server, JSON.stringify(sample))).status, 200);
@@ -105,4 +106,65 @@ test("long logs are cut so the issue stays under GitHub's limit", () => {
   assert.match(i.body, /newest line/);
   for (const n of [1, 2, 3]) assert.match(i.body, new RegExp("newest claude " + n));
   assert.match(i.body, /<\/details>$/);
+});
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString("base64");
+
+test("screenshots are checked by their bytes", () => {
+  assert.deepEqual(screenshotsOf(sample), []);
+  const [s] = screenshotsOf({ screenshots: [{ type: "png", data: PNG }] });
+  assert.equal(s.type, "png");
+  const bad = [
+    [{ type: "png", data: Buffer.from("hello world").toString("base64") }],
+    [{ type: "png", data: "not base64!" }],
+    [{ type: "png", data: PNG }, { type: "png", data: PNG }, { type: "png", data: PNG }, { type: "png", data: PNG }],
+    [{ type: "png", data: Buffer.concat([Buffer.from(PNG, "base64"), Buffer.alloc(4 * 1024 * 1024)]).toString("base64") }],
+    "x",
+  ];
+  for (const screenshots of bad) assert.throws(() => screenshotsOf({ screenshots }), /bad_screenshot/);
+});
+
+test("stored screenshots show in the issue; one that fails to store still opens the issue", async () => {
+  resetLimits();
+  const filed = [];
+  const stored = [];
+  const store = async (img, n) => {
+    if (n === 2) throw new Error("GitHub answered 403 (the relay token needs Contents: read and write)");
+    stored.push(img);
+    return `https://github.com/owner-name/reports/blob/main/screenshots/x-${n}.png?raw=true`;
+  };
+  const server = http.createServer(handler(async (issue) => { filed.push(issue); }, store));
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  try {
+    const shots = [{ type: "png", data: PNG }, { type: "png", data: PNG }];
+    assert.equal((await post(server, JSON.stringify({ ...sample, screenshots: shots }))).status, 200);
+    assert.equal(stored.length, 1);
+    assert.match(filed[0].body, /## Screenshots\n!\[Screenshot 1\]\(https:\/\/github\.com\/owner-name\/reports\/blob\/main\/screenshots\/x-1\.png\?raw=true\)/);
+    assert.match(filed[0].body, /- Screenshot 2 not stored: GitHub answered 403/);
+    // A bad screenshot is refused before anything is stored or filed.
+    const fake = [{ type: "png", data: Buffer.from("hello").toString("base64") }];
+    assert.equal((await post(server, JSON.stringify({ ...sample, screenshots: fake }))).status, 400);
+    assert.equal(filed.length, 1);
+    // A report without screenshots has no Screenshots section.
+    assert.equal((await post(server, JSON.stringify(sample))).status, 200);
+    assert.doesNotMatch(filed[1].body, /## Screenshots/);
+  } finally { server.close(); }
+});
+
+test("a body that says it is too large is refused before it is read, and every attempt counts", async () => {
+  resetLimits();
+  const server = http.createServer(handler(async () => {}, undefined, 1024));
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  try {
+    const { port } = server.address();
+    const status = await new Promise((ok, fail) => {
+      const r = http.request({ port, host: "127.0.0.1", method: "POST", path: "/report",
+        headers: { "x-cmm-version": "0.1.19", "content-length": 5000 } }, (res) => ok(res.statusCode));
+      r.on("error", fail);
+      r.end();
+    });
+    assert.equal(status, 413);
+    for (let n = 0; n < 5; n++) await post(server, "not json");
+    assert.equal((await post(server, JSON.stringify(sample))).status, 429);
+  } finally { server.close(); }
 });

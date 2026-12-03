@@ -14,6 +14,9 @@ const MAX_LOG_CHARS: usize = 30_000;
 const CLAUDE_LOG_LINES: usize = 80;
 const CLAUDE_LOG_LINE_CHARS: usize = 400;
 const MAX_CLAUDE_LOGS_CHARS: usize = 30_000;
+// Screenshots the person attached: how many, and the largest one after decoding.
+pub const MAX_SHOTS: usize = 3;
+const MAX_SHOT_BYTES: usize = 4 * 1024 * 1024;
 
 pub fn report_url() -> Option<String> {
     std::env::var("CMM_REPORT_URL")
@@ -157,6 +160,50 @@ fn claude_logs(exe: &std::path::Path) -> Vec<Value> {
     out
 }
 
+// The image type, read from the file's first bytes rather than from what the page claims.
+fn image_type(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("png")
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("jpeg")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("gif")
+    } else if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("webp")
+    } else {
+        None
+    }
+}
+
+// Checks the screenshots the page sent (data URLs or plain base64) and returns them as
+// `{ "type": "png", "data": "<base64>" }`. Anything that is not a small enough image is refused.
+pub fn screenshots(list: Option<&Value>) -> Result<Vec<Value>, &'static str> {
+    use base64::Engine;
+    let Some(list) = list.filter(|v| !v.is_null()) else { return Ok(Vec::new()) };
+    let items = list.as_array().ok_or("bad_screenshot")?;
+    if items.len() > MAX_SHOTS {
+        return Err("too_many_screenshots");
+    }
+    items
+        .iter()
+        .map(|item| {
+            let text = item.as_str().ok_or("bad_screenshot")?;
+            let b64 = match text.split_once(";base64,") {
+                Some((head, rest)) if head.starts_with("data:") => rest,
+                _ => text,
+            };
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(b64.trim())
+                .map_err(|_| "bad_screenshot")?;
+            if bytes.len() > MAX_SHOT_BYTES {
+                return Err("screenshot_too_large");
+            }
+            let kind = image_type(&bytes).ok_or("bad_screenshot")?;
+            Ok(json!({ "type": kind, "data": base64::engine::general_purpose::STANDARD.encode(&bytes) }))
+        })
+        .collect()
+}
+
 pub fn build(message: &str, exe: &std::path::Path, checks: Value) -> Value {
     let message: String = message.trim().chars().take(MAX_MESSAGE).collect();
     let mut report = json!({
@@ -179,9 +226,11 @@ pub fn build(message: &str, exe: &std::path::Path, checks: Value) -> Value {
 
 pub fn send(payload: &Value) -> Result<(), String> {
     let url = report_url().ok_or("not_configured")?;
+    // Screenshots can make the report several megabytes; give a slow connection time to upload them.
+    let has_shots = payload["screenshots"].as_array().is_some_and(|a| !a.is_empty());
     let resp = util::http_agent(Duration::from_secs(10))
         .post(&url)
-        .timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(if has_shots { 120 } else { 20 }))
         .set("content-type", "application/json")
         .set("x-cmm-version", crate::version::VERSION)
         .send_string(&payload.to_string());
@@ -194,6 +243,31 @@ pub fn send(payload: &Value) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine;
+
+    #[test]
+    fn screenshots_are_checked_by_their_bytes() {
+        let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+        let png = b"\x89PNG\r\n\x1a\nrest";
+        let ok = serde_json::json!([format!("data:image/png;base64,{}", b64(png)), b64(b"GIF89a....")]);
+        let shots = super::screenshots(Some(&ok)).unwrap();
+        assert_eq!(shots.len(), 2);
+        assert_eq!(shots[0]["type"], "png");
+        assert_eq!(shots[0]["data"], b64(png));
+        assert_eq!(shots[1]["type"], "gif");
+        assert!(super::screenshots(None).unwrap().is_empty());
+
+        // Text that claims to be a PNG is still text.
+        let fake = serde_json::json!([format!("data:image/png;base64,{}", b64(b"hello world"))]);
+        assert_eq!(super::screenshots(Some(&fake)), Err("bad_screenshot"));
+        let four = serde_json::json!([b64(png), b64(png), b64(png), b64(png)]);
+        assert_eq!(super::screenshots(Some(&four)), Err("too_many_screenshots"));
+        let mut big = png.to_vec();
+        big.resize(4 * 1024 * 1024 + 1, 0);
+        assert_eq!(super::screenshots(Some(&serde_json::json!([b64(&big)]))), Err("screenshot_too_large"));
+        assert_eq!(super::screenshots(Some(&serde_json::json!(["not base64!"]))), Err("bad_screenshot"));
+    }
+
     #[test]
     fn report_keeps_only_the_host_of_web_addresses_and_hides_the_home_folder() {
         let homes = vec!["/Users/sample".to_string()];

@@ -89,6 +89,9 @@ program stops on its own a few minutes later.
   address is cut down to its host name, and your home folder is shown as `~`. The log itself stays in `logs/` under the install
   folder. Builds made without a report address hide the button. The log records every install, edit, removal and Claude
   restart made from the page, and every sign-in and sign-in renewal, by server name and host name only.
+  Up to 3 screenshots can go with a report: paste one (Ctrl+V, ⌘V on macOS), drag it in, or choose an
+  image file. Each is shrunk to at most 1920 px on its longer side, and the relay stores it in the
+  private reports repository, so only people who can read that repository see it.
 - Account connectors (Gmail, Drive, custom connectors) live on your Claude account, not on this
   computer; manage them in Claude Settings > Connectors.
 
@@ -198,12 +201,16 @@ Problem-report relay (maintainer): run `relay/` on a host with HTTPS in front of
 
 ```bash
 cd relay
-export GITHUB_TOKEN=<token with Issues write> REPO=<owner/name>
+export GITHUB_TOKEN=<token with Issues and Contents write> REPO=<owner/name>
 docker compose build --no-cache relay && docker compose up -d --force-recreate relay   # listens on 127.0.0.1:8787
 ```
 
 Without Docker, `node relay/server.mjs` with the same variables works too; it listens on 127.0.0.1
-unless `HOST` says otherwise, so only the HTTPS proxy on the same host can reach it.
+unless `HOST` says otherwise, so only the HTTPS proxy on the same host can reach it. The token needs
+Contents: read and write on `REPO` to store screenshots under `screenshots/`; without it the issue is
+still filed and says why the screenshots are missing.
+Update the relay before releasing an app version that sends screenshots: a relay older than 0.1.19
+refuses a report with screenshots as too large.
 
 Releasing (maintainer, on the machine that holds the signing key):
 
