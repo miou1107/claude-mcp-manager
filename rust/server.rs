@@ -351,7 +351,7 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
             }
         }
         ("/api/restart", Method::Post) => {
-            let r = claude_app::restart_claude();
+            let r = claude_app::restart_with_newest();
             crate::util::log("manager", &format!("restart Claude from page: {r}"));
             json_resp(200, &r)
         }

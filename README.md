@@ -133,7 +133,8 @@ exactly as they were. A config file that is not valid JSON is never written.
 
 The manager page shows the installed version under its title. When this repository's latest GitHub
 Release is newer, an **Update** button appears next to it; pressing it installs the release, and the
-page then offers to restart Claude. Opening the page never installs anything by itself.
+page then offers to restart Claude; that restart is done by the newly installed version. Opening the
+page never installs anything by itself.
 
 Bridges started by Claude also check at most once an hour (also while Claude stays open) and install a
 newer version in the background.
