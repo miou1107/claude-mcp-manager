@@ -2231,6 +2231,8 @@ function isSigningIn(entry) { return (check().signingIn || []).includes(entry.na
 function statusTag(entry, status) {
   if (!entry || entry.type !== "url") return null;
   if (isSigningIn(entry)) return spinnerPill(T("signingIn"));
+  // Until the self-check answers (it can take a few seconds), say so instead of showing nothing.
+  if (check().running || !state.checks[state.profile]) return spinnerPill(T("checking"));
   if (status === "needs_signin") return actionPill(status, T("signInNow"), () => signIn(entry));
   if (status === "signed_in") return pill(status, T("signedIn"));
   if (status === "needs_key") return actionPill(status, T("enterKey"), (b) => openKeyDialog(entry, b));

@@ -65,7 +65,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`), including where a server's Key goes |
 | `rust/apikey.rs` | API Keys: where a server expects one, and storing it in the macOS Keychain or the Windows Credential Manager |
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
-| `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server; refresh-token renewal without the browser; when a sign-in ends |
+| `rust/oauth.rs` | OAuth client: discovery (asks the server where its sign-in settings are, then the well-known addresses), dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server; refresh-token renewal without the browser; when a sign-in ends |
 | `rust/claude_app.rs` | Quit and reopen Claude Desktop; after an update the newer installed copy does the restart; Windows test that "no Claude running" counts as closed; on Windows only this sign-in session's Claude is closed, and the log says what kept a restart from closing |
 | `rust/install.rs` | Copy the program into the install folder; Windows swap; once per version, repairs the Start menu shortcut icon only when it is wrong |
 | `rust/updater.rs` | GitHub Releases check (at most hourly per computer), Ed25519 signature and checksum verification, in-place swap |

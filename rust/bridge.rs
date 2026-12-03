@@ -7,7 +7,7 @@
 // bridge switches to forwarding and tells Claude the tool list changed. This way Claude shows the
 // server with a clear reason instead of marking it "not installed" (issue #5).
 use crate::localfile::{self, FileParam};
-use crate::oauth::OAuth;
+use crate::oauth::{resource_from_header, OAuth};
 use crate::util::log;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -916,16 +916,6 @@ fn transport_reason(msg: &str) -> String {
 
 fn www_authenticate_resource(resp: &ureq::Response) -> Option<String> {
     resource_from_header(resp.header("www-authenticate")?)
-}
-
-// Pulls the resource_metadata URL out of a WWW-Authenticate header, if present.
-fn resource_from_header(h: &str) -> Option<String> {
-    let idx = h.find("resource_metadata")?;
-    let rest = &h[idx..];
-    let eq = rest.find('=')?;
-    let val = rest[eq + 1..].trim_start().trim_start_matches('"');
-    let end = val.find('"').unwrap_or(val.len());
-    Some(val[..end].to_string())
 }
 
 #[cfg(test)]

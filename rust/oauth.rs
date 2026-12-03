@@ -127,16 +127,46 @@ impl OAuth {
         serde_json::from_str(&resp.into_string().ok()?).ok()
     }
 
+    // Asks the server itself where its sign-in settings are: a request without a token is answered
+    // 401 with a WWW-Authenticate header naming them (MCP authorization, RFC 9728 5.1). Needed when the
+    // sign-in starts from the manager page, which has not talked to the server yet.
+    fn ask_server_for_resource_metadata(&self) -> Option<String> {
+        let body = json!({
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": { "name": "claude-mcp-manager", "version": env!("CARGO_PKG_VERSION") }
+            }
+        });
+        let resp = Self::agent()
+            .post(&self.server_url)
+            .set("content-type", "application/json")
+            .set("accept", "application/json, text/event-stream")
+            .send_string(&body.to_string());
+        match resp {
+            Err(ureq::Error::Status(401, r)) => resource_from_header(r.header("www-authenticate")?),
+            _ => None,
+        }
+    }
+
     // Finds the token and authorization endpoints, discovering from the server when needed.
     fn discover(&self, resource_metadata: Option<&str>) -> Option<Endpoints> {
-        // 1) Protected-resource metadata → authorization server.
-        let auth_server = match resource_metadata {
-            Some(u) => Self::get_json(u),
-            None => well_known_urls(&self.server_url, "oauth-protected-resource")
-                .iter()
-                .find_map(|u| Self::get_json(u)),
-        }
-        .and_then(|m| m.get("authorization_servers")?.get(0)?.as_str().map(String::from));
+        // 1) Protected-resource metadata → authorization server. Where the server says it is comes
+        //    first; the well-known guesses are only the fallback (a server may keep it elsewhere,
+        //    e.g. under a parent path: https://h/app/.well-known/oauth-protected-resource for https://h/app/mcp).
+        let named = match resource_metadata {
+            Some(u) => Some(u.to_string()),
+            None => self.ask_server_for_resource_metadata(),
+        };
+        let auth_server = named
+            .and_then(|u| Self::get_json(&u))
+            .or_else(|| {
+                well_known_urls(&self.server_url, "oauth-protected-resource")
+                    .iter()
+                    .find_map(|u| Self::get_json(u))
+            })
+            .and_then(|m| m.get("authorization_servers")?.get(0)?.as_str().map(String::from));
         let as_base = auth_server.unwrap_or_else(|| origin_of(&self.server_url).unwrap_or_default());
         // 2) Authorization-server metadata.
         for url in as_metadata_urls(&as_base) {
@@ -455,6 +485,16 @@ impl OAuth {
     }
 }
 
+// Pulls the resource_metadata URL out of a WWW-Authenticate header, if present.
+pub(crate) fn resource_from_header(h: &str) -> Option<String> {
+    let idx = h.find("resource_metadata")?;
+    let rest = &h[idx..];
+    let eq = rest.find('=')?;
+    let val = rest[eq + 1..].trim_start().trim_start_matches('"');
+    let end = val.find('"').unwrap_or(val.len());
+    Some(val[..end].to_string())
+}
+
 pub(crate) struct Endpoints {
     auth: String,
     token: String,
@@ -747,6 +787,47 @@ mod tests {
             }
         });
         (origin, bodies)
+    }
+
+    #[test]
+    fn sign_in_settings_kept_under_a_parent_path_are_found_by_asking_the_server() {
+        // Laid out like a server at https://h/app/mcp that keeps its settings under /app/.well-known/,
+        // where none of the well-known guesses look. A sign-in started from the manager page has no
+        // address from the server yet, so it must ask the server: a request without a token gets 401
+        // with WWW-Authenticate naming the settings.
+        let fake = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let origin = format!("http://127.0.0.1:{}", fake.server_addr().to_ip().unwrap().port());
+        let base = origin.clone();
+        std::thread::spawn(move || {
+            for req in fake.incoming_requests() {
+                let url = req.url().to_string();
+                let get = *req.method() == tiny_http::Method::Get;
+                let resp = if url == "/app/mcp" && !get {
+                    let h = format!("Bearer resource_metadata=\"{base}/app/.well-known/oauth-protected-resource\"");
+                    tiny_http::Response::from_string("").with_status_code(401).with_header(header("www-authenticate", &h))
+                } else if url == "/app/.well-known/oauth-protected-resource" && get {
+                    let m = json!({ "resource": format!("{base}/app/mcp"), "authorization_servers": [format!("{base}/app")] });
+                    tiny_http::Response::from_string(m.to_string())
+                } else if url == "/app/.well-known/oauth-authorization-server" && get {
+                    let m = json!({
+                        "issuer": format!("{base}/app"),
+                        "authorization_endpoint": format!("{base}/app/api/oauth/authorize"),
+                        "token_endpoint": format!("{base}/app/api/oauth/token"),
+                        "registration_endpoint": format!("{base}/app/api/oauth/register"),
+                    });
+                    tiny_http::Response::from_string(m.to_string())
+                } else {
+                    tiny_http::Response::from_string("").with_status_code(404)
+                };
+                let _ = req.respond(resp);
+            }
+        });
+        let (mut o, dir) = temp_oauth("parent-path");
+        o.server_url = format!("{origin}/app/mcp");
+        let ep = o.discover(None).expect("the sign-in settings are found");
+        assert_eq!(ep.token, format!("{origin}/app/api/oauth/token"));
+        assert_eq!(ep.register.as_deref(), Some(format!("{origin}/app/api/oauth/register").as_str()));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     fn signed_in_with_refresh_token(o: &OAuth, refresh: &str) {
