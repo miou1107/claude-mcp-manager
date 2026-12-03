@@ -59,7 +59,7 @@
         }
 
         Start-Process -FilePath $exe
-        Write-Host "Opening $app. The manager page will open in your browser."
+        Write-Host "Opening $app. The manager window will open."
 
         # Start menu entry pointing at the installed copy, which is the one that updates itself.
         $installed = Join-Path $env:LOCALAPPDATA 'claude-mcp-manager\claude-mcp-manager.exe'

@@ -38,7 +38,7 @@ The program then installs itself into a fixed folder in your user account:
 
 ## Using it
 
-1. Open the app. The first time, an **Installed** window says the browser will open the manager page;
+1. Open the app. The first time, an **Installed** window says the manager window will open next;
    click **Open page**. The page starts with three steps: install, reopen Claude, use it in a chat.
 2. **Browse MCP servers** lists ready-made servers: a **Recommended** list at the top and other public
    services below. Click **Install** next to one. For a server that is not listed, click
@@ -53,7 +53,8 @@ window ends the program (an update in progress finishes first). Documentation li
 open in your browser. If the window cannot start (on Windows it needs the WebView2 runtime, which
 Windows 11 includes), the page opens in your browser as before.
 
-When you are done, close the tab; the program stops on its own a few minutes later.
+When you are done, close the window. If the page opened in the browser instead, close the tab; the
+program stops on its own a few minutes later.
 
 ![Installed MCP servers: DeepWiki marked OK, Notion marked Needs sign-in](docs/assets/screens/en-installed.png)
 
