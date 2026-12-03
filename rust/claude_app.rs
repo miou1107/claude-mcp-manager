@@ -61,24 +61,32 @@ fn win_desktop_paths() -> Option<Vec<String>> {
 fn close_claude() -> bool {
     let pick = format!("{} | Where-Object {{ $_.Path -match '{WIN_DESKTOP}' }}", own_processes("claude"));
     let _ = powershell(&format!("{pick} | ForEach-Object {{ [void]$_.CloseMainWindow() }}"));
+    crate::util::log("manager", "restart: asked Claude to close");
     for _ in 0..10 {
         match win_desktop_paths() {
             None => {
                 crate::util::log("manager", "restart: could not list the running programs with PowerShell");
                 return false;
             }
-            Some(v) if v.is_empty() => return true,
+            Some(v) if v.is_empty() => {
+                crate::util::log("manager", "restart: Claude closed");
+                return true;
+            }
             _ => sleep_ms(500),
         }
     }
     let _ = powershell(&format!("{pick} | Stop-Process -Force"));
+    crate::util::log("manager", "restart: Claude was still running after 5 seconds; forced it to close");
     for _ in 0..20 {
         match win_desktop_paths() {
             None => {
                 crate::util::log("manager", "restart: could not list the running programs with PowerShell");
                 return false;
             }
-            Some(v) if v.is_empty() => return true,
+            Some(v) if v.is_empty() => {
+                crate::util::log("manager", "restart: Claude closed after the forced close");
+                return true;
+            }
             _ => sleep_ms(500),
         }
     }
@@ -132,13 +140,17 @@ fn open_claude(win_exe: Option<&str>) -> bool {
             .map(|e| e.to_string())
     };
     if let Some(exe) = direct {
-        return Command::new(&exe).spawn().is_ok();
+        let ok = Command::new(&exe).spawn().is_ok();
+        crate::util::log("manager", &format!("restart: opening Claude from {exe} (started: {ok})"));
+        return ok;
     }
     if let Some(app_id) = win_store_app_id(win_exe) {
-        return Command::new("explorer.exe")
+        let ok = Command::new("explorer.exe")
             .arg(format!("shell:AppsFolder\\{app_id}"))
             .spawn()
             .is_ok();
+        crate::util::log("manager", &format!("restart: opening the Store version of Claude ({app_id}) (started: {ok})"));
+        return ok;
     }
     false
 }
@@ -146,6 +158,7 @@ fn open_claude(win_exe: Option<&str>) -> bool {
 #[cfg(target_os = "windows")]
 pub fn restart_claude() -> serde_json::Value {
     let win_exe = win_desktop_paths().unwrap_or_default().into_iter().next();
+    crate::util::log("manager", &format!("restart: Claude running from {}", win_exe.as_deref().unwrap_or("(not found)")));
     let closed = close_claude();
     if !closed {
         return json!({ "reopened": false, "closed": false });
