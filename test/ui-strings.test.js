@@ -27,6 +27,8 @@ const APPROVED_ADDITIONS = [
   "安裝需要的 MCP", "在清單上點「安裝」", "重新開啟 Claude", "重新開啟後，才能使用新的 MCP",
   "在對話中直接使用", "首次使用需登入對應服務的帳號", "例：用 OPS 查上個月的營收", "開始使用",
   "回報問題", "例：安裝 OPS 後顯示「有問題」", "送出時會附上作業系統、工具版本與錯誤紀錄", "送出", "已送出回報",
+  // Reopen the manager after an update, approved by the owner on 2026-12-03.
+  "MCP 管理工具已更新至 v1.0.2", "重新開啟後才會用新版", "重新開啟",
 ];
 const approved = (p) => prototype.includes(p) || laterPrototypes.includes(p) || APPROVED_ADDITIONS.some((a) => a.includes(p));
 

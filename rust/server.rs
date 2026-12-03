@@ -186,14 +186,23 @@ pub struct UpdateState {
 }
 
 fn version_json(state: &UpdateState) -> Value {
-    let current = crate::updater::current_version(&platform::install_dir(), crate::version::VERSION);
+    version_json_in(&platform::install_dir(), state)
+}
+
+fn version_json_in(install_dir: &std::path::Path, state: &UpdateState) -> Value {
+    let current = crate::updater::current_version(install_dir, crate::version::VERSION);
     let available = crate::updater::update_available(
         &current,
         state.latest.as_deref(),
         crate::updater::asset_name().is_some(),
     );
+    // The installed copy is newer than this running one (updated from the page, or by a bridge in
+    // the background): the page offers to reopen the manager.
+    let relaunch = crate::install::newer(&current, crate::version::VERSION);
     json!({
         "current": current,
+        "running": crate::version::VERSION,
+        "relaunch": relaunch,
         "latest": state.latest,
         "checked": state.checked,
         "updating": state.updating,
@@ -497,6 +506,11 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
             crate::util::log("manager", &format!("restart Claude from page: {r}"));
             json_resp(200, &r)
         }
+        ("/api/relaunch", Method::Post) => {
+            let updating = ctx.update.lock().map(|st| st.updating).unwrap_or(false);
+            let ok = !updating && crate::manager::relaunch();
+            json_resp(200, &json!({ "ok": ok }))
+        }
         ("/api/version", Method::Get) => {
             let st = ctx.update.lock().unwrap();
             json_resp(200, &version_json(&st))
@@ -513,7 +527,25 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
 
 #[cfg(test)]
 mod tests {
-    use super::{host_of, query_param};
+    use super::{host_of, query_param, version_json_in, UpdateState};
+
+    #[test]
+    fn the_page_offers_to_reopen_only_when_a_newer_copy_is_installed() {
+        let dir = std::env::temp_dir().join(format!("cmm-relaunch-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let st = UpdateState::default();
+
+        crate::install::record_installed_version(&dir, crate::version::VERSION);
+        assert_eq!(version_json_in(&dir, &st)["relaunch"], false);
+
+        crate::install::record_installed_version(&dir, "999.0.0");
+        let v = version_json_in(&dir, &st);
+        assert_eq!(v["relaunch"], true);
+        assert_eq!(v["current"], "999.0.0");
+        assert_eq!(v["running"], crate::version::VERSION);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn change_log_keeps_only_the_host_of_a_server_address() {

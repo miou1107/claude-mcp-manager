@@ -1929,6 +1929,9 @@ const STR = {
     updating: "Updating...",
     upToDate: "Up to date",
     updatedTo: (v) => "Updated to v" + v,
+    managerUpdatedTo: (v) => "MCP Manager updated to v" + v,
+    relaunchHint: "Reopen it to use the new version",
+    relaunch: "Reopen",
     welcomeTitle: "Welcome to MCP Manager",
     welcomeSub: "Three steps to start using MCP in Claude",
     step1Title: "Install the MCP servers you need",
@@ -2042,6 +2045,9 @@ const STR = {
     updating: "更新中...",
     upToDate: "已是最新",
     updatedTo: (v) => "已更新至 v" + v,
+    managerUpdatedTo: (v) => "MCP 管理工具已更新至 v" + v,
+    relaunchHint: "重新開啟後才會用新版",
+    relaunch: "重新開啟",
     welcomeTitle: "歡迎使用 MCP 管理",
     welcomeSub: "完成以下三個步驟，即可在 Claude 使用 MCP",
     step1Title: "安裝需要的 MCP",
@@ -2126,6 +2132,7 @@ const state = {
   keyEntry: null,            // the entry the Key dialog is for
   checks: {},          // profile -> { running, done, byName: { name: "ok" | "needs_signin" | "error" } }
   modal: null,         // "add" | "edit" | "restart" | "remove"
+  relaunchTo: null,    // version the manager was updated to while this older copy runs
   editing: null,       // name of the entry being edited
   removing: null,
   lastTrigger: null,
@@ -2159,19 +2166,28 @@ function statusOf(entry) { return entry.type === "url" ? check().byName[entry.na
 const own = (k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(ICONS, k);
 function iconFor(item) { return own(item.icon) ? ICONS[item.icon] : own(item.id) ? ICONS[item.id] : ICONS.custom; }
 
-// Banner: "pending" offers the restart, "restarting" waits, "done" can be closed.
+// Banner: "pending" offers the Claude restart, "relaunch" offers reopening the manager,
+// "restarting" / "relaunching" wait, "done" can be closed.
 function setBanner(type, title, hint) {
   $("restartBanner").hidden = false;
   $("restartBanner").classList.toggle("is-done", type === "done");
   $("bannerTitle").textContent = title;
   $("bannerHint").textContent = hint || "";
   const rb = $("restartBtn");
+  rb.dataset.action = type === "relaunch" || type === "relaunching" ? "relaunch" : "restart";
   rb.hidden = type === "done";
-  rb.disabled = type === "restarting";
-  if (type === "restarting") rb.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
-  if (type === "restarting") rb.lastChild.textContent = T("restarting");
-  else rb.textContent = T("restartClaude");
+  rb.disabled = type === "restarting" || type === "relaunching";
+  if (rb.disabled) {
+    rb.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
+    rb.lastChild.textContent = type === "relaunching" ? T("relaunch") : T("restarting");
+  } else rb.textContent = rb.dataset.action === "relaunch" ? T("relaunch") : T("restartClaude");
   $("dismissBannerBtn").hidden = type !== "done";
+}
+// The installed copy is newer than the one showing this page (the update button, or Claude's
+// background update): offer to reopen the manager so the new version runs.
+function showRelaunch(version) {
+  state.relaunchTo = version;
+  setBanner("relaunch", T("managerUpdatedTo", String(version).replace(/^v/, "")), T("relaunchHint"));
 }
 function showError(err) {
   setBanner("done", err && err.code === "invalid_json" ? T("errorBadConfig") : T("errorGeneric"), "");
@@ -2666,7 +2682,15 @@ $("confirmRemoveBtn").addEventListener("click", async () => {
   } catch (err) { showError(err); }
 });
 
-$("restartBtn").addEventListener("click", (e) => {
+$("restartBtn").addEventListener("click", async (e) => {
+  if (e.currentTarget.dataset.action === "relaunch") {
+    setBanner("relaunching", T("managerUpdatedTo", String(state.relaunchTo).replace(/^v/, "")), T("relaunchHint"));
+    try {
+      const r = await api("POST", "/api/relaunch");
+      if (!r.ok) showError({});
+    } catch { /* this copy has closed; the new one opens its own window */ }
+    return;
+  }
   state.modal = "restart";
   state.lastTrigger = e.currentTarget;
   $("restartDialogBackdrop").hidden = false;
@@ -2689,6 +2713,7 @@ $("goExploreBtn").addEventListener("click", () => { state.view = "explore"; rend
 $("profileSelect").addEventListener("change", (e) => {
   state.profile = e.target.value;
   $("restartBanner").hidden = true;
+  if (state.relaunchTo) showRelaunch(state.relaunchTo);
   renderAll();
   if (current().error) showError({ code: current().error === "invalid_json" ? "invalid_json" : "" });
   if (!state.checks[state.profile]) runSelfCheck();
@@ -2726,6 +2751,7 @@ function renderVersion(v) {
     else if (v.updateAvailable) { b.disabled = false; b.textContent = T("updateTo", String(v.latest || "").replace(/^v/, "")); }
     else { b.disabled = true; b.textContent = T("upToDate"); }
   });
+  if (v.relaunch && state.relaunchTo !== v.current) showRelaunch(v.current);
 }
 async function loadVersion() {
   try {
@@ -2735,13 +2761,17 @@ async function loadVersion() {
     else if (!v.checked) setTimeout(loadVersion, 1500);
   } catch { /* the page works without the version line */ }
 }
+// Claude's bridges update the installed copy in the background; look once a minute.
+setInterval(async () => {
+  try { renderVersion(await api("GET", "/api/version")); } catch { /* try again next minute */ }
+}, 60000);
 async function waitForUpdate() {
   let v;
   try { v = await api("GET", "/api/version"); } catch { setTimeout(waitForUpdate, 1500); return; }
   renderVersion(v);
   if (v.updating) { setTimeout(waitForUpdate, 1000); return; }
   const r = v.result || "";
-  if (r.startsWith("updated:")) setBanner("pending", T("updatedTo", r.slice("updated:".length).trim().replace(/^v/, "")), T("applyHint"));
+  if (r.startsWith("updated:")) showRelaunch(r.slice("updated:".length).trim());
   else if (r === "locked") setTimeout(loadVersion, 10000); // Claude's daily update is installing it
   else if (r !== "up_to_date") showError({});
 }
