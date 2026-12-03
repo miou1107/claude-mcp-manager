@@ -56,7 +56,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/main.rs` | Entry point: manager page (no arguments), `bridge <url> [--profile=<id>]`, or `restart-claude` (used by an older page after an update) |
 | `rust/manager.rs` | Manager mode: self-install, local server, shows the page in its window (browser if the window cannot start), brings a running window to the front, idle exit for the browser page, latest-release lookup |
 | `rust/window.rs` | The page's own window (WebView2 on Windows, WKWebView on macOS); other addresses open in the browser; macOS menu bar for copy, paste and quit |
-| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, focus endpoint for a second launch, sign-in and Key endpoints, embeds the page; logs every change made from the page |
+| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, focus endpoint for a second launch, sign-in (2-minute limit), sign-in cancel and Key endpoints, embeds the page; logs every change made from the page |
 | `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage, then IndexedDB |
 | `rust/leveldb.rs` | Read-only LevelDB reader (log and snappy-compressed table files) |
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; where an entry's Key goes (`--key=`); backups |

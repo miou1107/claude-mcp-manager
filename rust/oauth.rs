@@ -110,6 +110,19 @@ impl OAuth {
         self.write(patch);
     }
 
+    // How long a sign-in may take. The manager page waits less than a bridge: the person is looking
+    // at the page and can start again.
+    pub fn set_wait(&mut self, wait: Duration) {
+        self.wait = wait;
+    }
+
+    // Ends a browser sign-in that is waiting for this server, here or in a bridge: the waiting
+    // listener takes this as a failed sign-in and stops.
+    pub fn cancel_sign_in(&self) -> bool {
+        let url = format!("{}?error=cancelled", self.redirect_url());
+        crate::util::http_agent(Duration::from_secs(3)).get(&url).call().is_ok()
+    }
+
     pub fn access_token(&self) -> Option<String> {
         self.read().get("tokens")?.get("access_token")?.as_str().map(String::from)
     }
@@ -359,6 +372,17 @@ impl OAuth {
                     let _ = tx.send(code);
                     return;
                 }
+                // The server said the sign-in failed (RFC 6749 4.1.2.1), or the person cancelled it on
+                // the manager page: stop now instead of waiting out the full time.
+                if let Some(err) = q.get("error") {
+                    let err: String = err.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(40).collect();
+                    log("bridge", &if err == "cancelled" { "sign-in cancelled".to_string() } else { format!("sign-in refused by the server: {err}") });
+                    let _ = tx.send(None);
+                    return;
+                }
+            }
+            if std::time::Instant::now() >= deadline {
+                log("bridge", "the sign-in page was not completed in time");
             }
             let _ = tx.send(None);
         });
@@ -828,6 +852,72 @@ mod tests {
         assert_eq!(ep.token, format!("{origin}/app/api/oauth/token"));
         assert_eq!(ep.register.as_deref(), Some(format!("{origin}/app/api/oauth/register").as_str()));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // A sign-in server that publishes its settings and registers any client, for tests where the
+    // browser page is never finished.
+    fn fake_sign_in_server() -> String {
+        let fake = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let origin = format!("http://127.0.0.1:{}", fake.server_addr().to_ip().unwrap().port());
+        let base = origin.clone();
+        std::thread::spawn(move || {
+            for req in fake.incoming_requests() {
+                let url = req.url().to_string();
+                let resp = if url == "/.well-known/oauth-authorization-server" {
+                    let m = json!({
+                        "issuer": base,
+                        "authorization_endpoint": format!("{base}/authorize"),
+                        "token_endpoint": format!("{base}/token"),
+                        "registration_endpoint": format!("{base}/register"),
+                    });
+                    tiny_http::Response::from_string(m.to_string())
+                } else if url == "/register" {
+                    tiny_http::Response::from_string(json!({ "client_id": "c1" }).to_string())
+                } else {
+                    tiny_http::Response::from_string("").with_status_code(404)
+                };
+                let _ = req.respond(resp);
+            }
+        });
+        origin
+    }
+
+    // The sign-in page is open and waits up to 30 s; `end` finishes it from outside after a moment.
+    fn sign_in_ended_by(tag: &str, end: impl FnOnce(&OAuth) + Send + 'static) -> Duration {
+        std::env::set_var("CMM_TEST_BROWSER", if cfg!(windows) { "rem" } else { "true" });
+        let origin = fake_sign_in_server();
+        let (mut o, dir) = temp_oauth(tag);
+        o.server_url = format!("{origin}/mcp");
+        o.wait = Duration::from_secs(30);
+        let free = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        o.port = free.local_addr().unwrap().port();
+        drop(free);
+        let other = o.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(800));
+            end(&other);
+        });
+        let started = std::time::Instant::now();
+        assert_eq!(o.authorize(None, None), None);
+        let _ = std::fs::remove_dir_all(dir);
+        started.elapsed()
+    }
+
+    #[test]
+    fn a_sign_in_the_server_refuses_ends_at_once() {
+        // The server sends the browser back with ?error=access_denied (the person declined, or the
+        // account may not use it). The sign-in must end then, not wait out its full time.
+        let took = sign_in_ended_by("refused", |o| {
+            let url = format!("{}?error=access_denied&state=x", o.redirect_url());
+            let _ = crate::util::http_agent(Duration::from_secs(3)).get(&url).call();
+        });
+        assert!(took < Duration::from_secs(5), "took {took:?}");
+    }
+
+    #[test]
+    fn a_sign_in_cancelled_from_the_page_ends_at_once() {
+        let took = sign_in_ended_by("cancel", |o| assert!(o.cancel_sign_in(), "a sign-in was waiting"));
+        assert!(took < Duration::from_secs(5), "took {took:?}");
     }
 
     fn signed_in_with_refresh_token(o: &OAuth, refresh: &str) {
