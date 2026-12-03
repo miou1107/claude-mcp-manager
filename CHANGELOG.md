@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 - **"Checking" on the marketplace while the self-check runs**: when the page opened, installed servers on the marketplace (the company cards and the third-party list) showed no tag for several seconds, until the self-check answered, so it looked as if the sign-in state was missing. They now show **Checking** with a spinner, as the Installed list already did, and then the result: **Signed in**, **Sign in**, **Enter Key**, or **Problem** when the server cannot be reached.
 
 - **Sign in from the page works for servers that keep their settings under their own path**: for a server at an address like `https://host/app/mcp`, clicking **Sign in** on the page logged "could not find the server's sign-in settings", and the sign-in never started. The button did not ask the server where its sign-in settings are; it only tried the usual well-known addresses, and such a server keeps them under its own path (`https://host/app/.well-known/...`), which none of those are. Since 0.1.18 the sign-in starts from the page instead of the bridge, so the address the server gives was never read. The manager now first sends the server a request without a sign-in and reads the address from its answer (the `resource_metadata` in `WWW-Authenticate`), and tries the well-known addresses only when the server gives none. OPS was not affected: its settings are at one of the well-known addresses, which the server also names. A test reproduces that layout and fails without this change.
