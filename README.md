@@ -159,8 +159,10 @@ exactly as they were. A config file that is not valid JSON is never written.
 
 The manager page shows the installed version under its title. When this repository's latest GitHub
 Release is newer, an **Update** button appears next to it; pressing it installs the release, and the
-page then offers to restart Claude; that restart is done by the newly installed version. Opening the
-page never installs anything by itself.
+page then says **MCP Manager updated to v…** with a **Reopen** button, which closes the manager and opens
+the newly installed version. The page shows the same message when a bridge updated the installed copy
+in the background while the page was open (it looks once a minute). Opening the page never installs
+anything by itself.
 
 Bridges started by Claude also check at most once an hour (also while Claude stays open) and install a
 newer version in the background.
@@ -253,7 +255,7 @@ Claude MCP Manager 讓 Claude 桌面版從 MCP 市集一鍵安裝，也能填網
 3. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。「已安裝的MCP」會標出每個 MCP 是正常、需要登入還是有問題。
 4. 遇到問題時，按左側下方的「回報問題」寫下狀況，送出時會附上作業系統、工具版本與錯誤紀錄。
 
-之後有新版會在背景自動更新，不用重新下載。
+之後有新版會在背景自動更新，不用重新下載。管理工具開著的時候更新好了，上方會出現「MCP 管理工具已更新至 v…」，按「重新開啟」就會換成新版。
 
 ## Building the Rust binary
 

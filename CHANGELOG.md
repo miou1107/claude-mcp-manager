@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The page says when the manager itself was updated**: after an update, the open manager kept running the old version, and the page only offered to restart Claude, so it was not clear the manager needed reopening. Now the page says **MCP Manager updated to v…** with a **Reopen** button; pressing it closes the manager and opens the newly installed version on the same address. The page also shows this when Claude's background update installed a newer copy while the page was open (it looks once a minute).
+
 ## [1.0.1] - 2026-12-03
 
 - **"Signing in" no longer spins for minutes**: after clicking **Sign in**, a sign-in that failed or that the person never finished kept the tag on **Signing in** for 5 minutes. Now it ends as soon as the server sends the browser back with an error (for example the person declined, or the account may not use the server), and a sign-in started from the page ends after 2 minutes if the page is not finished. Clicking **Signing in** cancels it at once (its tooltip says **Cancel**). The tag then goes back to **Sign in**. The log says which of these happened.

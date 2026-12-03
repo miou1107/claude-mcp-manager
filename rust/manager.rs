@@ -87,6 +87,53 @@ fn open_installed(version: &str) -> bool {
     false
 }
 
+// Set on the copy started by relaunch(), so it waits for the old copy's port.
+const RELAUNCHED: &str = "CMM_RELAUNCHED";
+
+// After an update the installed copy is newer than this one. Starts it in manager mode and leaves,
+// so the person sees the new version. The session file goes first: otherwise the new copy would
+// find this one still answering and only bring its window to the front.
+pub fn relaunch() -> bool {
+    let _ = std::fs::remove_file(session_file());
+    let spawned = std::process::Command::new(installed_executable())
+        .env(HANDED_OFF, "1")
+        .env(RELAUNCHED, "1")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::inherit())
+        .spawn();
+    match spawned {
+        Ok(_) => {
+            util::log("manager", "reopening with the installed copy");
+            // Leave once the page has its answer.
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_millis(300));
+                std::process::exit(0);
+            });
+            true
+        }
+        Err(e) => {
+            util::log("manager", &format!("could not reopen with the installed copy: {e}"));
+            false
+        }
+    }
+}
+
+// The preferred port, waiting up to 3 seconds for a copy that is closing to let go of it; any
+// free port after that.
+fn bind(wait_for_preferred: bool) -> Server {
+    let deadline = now_ms() + if wait_for_preferred { 3000 } else { 0 };
+    loop {
+        if let Ok(s) = Server::http(("127.0.0.1", PREFERRED_PORT)) {
+            return s;
+        }
+        if now_ms() >= deadline {
+            return Server::http(("127.0.0.1", 0)).expect("bind local port");
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+}
+
 // Asks the running manager to bring its window to the front. False when it shows its page in the
 // browser (or is an older version without a window), so the caller opens the page there.
 fn focus_existing(port: u16, token: &str) -> bool {
@@ -160,9 +207,7 @@ pub fn run_manager() {
     let last_beat = Arc::new(AtomicU64::new(0));
     let started = now_ms();
 
-    let server = Server::http(("127.0.0.1", PREFERRED_PORT))
-        .or_else(|_| Server::http(("127.0.0.1", 0)))
-        .expect("bind local port");
+    let server = bind(std::env::var(RELAUNCHED).is_ok());
     let port = server
         .server_addr()
         .to_ip()
