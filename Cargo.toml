@@ -24,6 +24,15 @@ base64 = "0.22.1"
 getrandom = "0.2.15"
 url = "2.5.4"
 
+# The manager page's own window: WebView2 on Windows, WKWebView on macOS, both part of the OS.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+wry = { version = "0.58.2", default-features = false, features = ["os-webview"] }
+tao = { version = "0.38.0", default-features = false, features = ["rwh_06"] }
+
+# macOS sends copy, paste and quit through the menu bar.
+[target.'cfg(target_os = "macos")'.dependencies]
+muda = { version = "0.22.0", default-features = false }
+
 # Smallest possible release binary.
 [profile.release]
 opt-level = "z"     # optimize for size, not speed

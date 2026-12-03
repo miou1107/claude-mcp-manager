@@ -2,7 +2,7 @@
 // bridge) opens no terminal window. Claude still talks to the bridge through the pipes it hands over.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 // Claude MCP Manager: one executable, two modes.
-//   (no arguments)  the manager page: install self, start the local page, open the browser
+//   (no arguments)  the manager page: install self, start the local page, show it in a window
 //   bridge <url>    stdio MCP server that forwards to a remote MCP server (started by Claude)
 mod account;
 mod bridge;
@@ -23,6 +23,7 @@ mod server;
 mod updater;
 mod util;
 mod version;
+mod window;
 
 // `bridge <url> [--profile=<id>]`: the id says which Claude profile the entry belongs to.
 fn bridge_args(args: &[String]) -> Option<(String, Option<String>)> {

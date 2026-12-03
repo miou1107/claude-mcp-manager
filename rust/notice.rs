@@ -1,6 +1,6 @@
 // The "installed" notice shown once, right after the program copies itself into the install folder:
-// it tells the person that the browser will open next and that MCP servers are installed from that
-// page. Text approved by the owner in the 2026-12-02 prototype.
+// it tells the person that the manager window will open next and that MCP servers are installed from
+// that window. Text approved by the owner in the 2026-12-02 prototype.
 use std::process::Command;
 
 struct Text {
@@ -13,14 +13,14 @@ struct Text {
 const ZH: Text = Text {
     title: "MCP 管理",
     heading: "安裝完成",
-    body: "按「開啟網頁」後，會在瀏覽器開啟管理網頁，可在網頁上安裝需要的 MCP。",
+    body: "按「開啟網頁」後，會開啟管理工具的視窗，可在視窗中安裝需要的 MCP。",
     button: "開啟網頁",
 };
 
 const EN: Text = Text {
     title: "MCP Manager",
     heading: "Installed",
-    body: "Click Open page to open the manager in your browser, where you can install the MCP servers you need.",
+    body: "Click Open page to open the manager window, where you can install the MCP servers you need.",
     button: "Open page",
 };
 

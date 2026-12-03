@@ -43,7 +43,7 @@ ditto "$TMP/unzip/$APP.app" "$DEST/$APP.app"
 echo "Installed to $DEST/$APP.app"
 if [ "${CMM_INSTALL_NO_OPEN:-}" != "1" ]; then
   open "$DEST/$APP.app"
-  echo "Opening $APP. The manager page will open in your browser."
+  echo "Opening $APP. The manager window will open."
 
   echo ""
   echo "All done. You can close this window."

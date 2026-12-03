@@ -48,11 +48,12 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | Path | What it is |
 |---|---|
 | `Cargo.toml` | Crate manifest and size-optimized release profile |
-| `build.rs` | Puts `assets/icon.ico` into the Windows program as its icon (writes a resource object for the linker; no extra crates) |
+| `build.rs` | Puts `assets/icon.ico` into the Windows program as its icon (writes a resource object for the linker; no extra crates); turns on the window for macOS and Windows MSVC builds |
 | `tests/windows_icon.rs` | Windows only: fails when the built program carries no icon |
 | `rust/main.rs` | Entry point: manager page (no arguments), `bridge <url> [--profile=<id>]`, or `restart-claude` (used by an older page after an update) |
-| `rust/manager.rs` | Manager mode: self-install, local server, browser, idle exit, latest-release lookup |
-| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, embeds the page; logs every change made from the page |
+| `rust/manager.rs` | Manager mode: self-install, local server, shows the page in its window (browser if the window cannot start), brings a running window to the front, idle exit for the browser page, latest-release lookup |
+| `rust/window.rs` | The page's own window (WebView2 on Windows, WKWebView on macOS); other addresses open in the browser; macOS menu bar for copy, paste and quit |
+| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, focus endpoint for a second launch, embeds the page; logs every change made from the page |
 | `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage, then IndexedDB |
 | `rust/leveldb.rs` | Read-only LevelDB reader (log and snappy-compressed table files) |
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; backups |

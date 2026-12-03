@@ -8,8 +8,8 @@ Homepage: https://miou1107.github.io/claude-mcp-manager/
 
 If your Claude account has no permission to install MCP servers, Claude Desktop still loads the
 servers listed in `claude_desktop_config.json`, so this small program edits that file for you and
-connects each URL through a local bridge. It opens a page in your browser where you can list, add,
-edit and delete MCP servers.
+connects each URL through a local bridge. It opens its own window (with the program's icon on the
+taskbar or Dock) where you can list, add, edit and delete MCP servers.
 
 ## Install
 
@@ -27,7 +27,7 @@ this command and press Enter:
 irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex
 ```
 
-When the **Installed** window appears, click **Open page** and the manager opens in your browser.
+When the **Installed** window appears, click **Open page** and the manager opens in its own window.
 The installer also prints that it is done and you can close the terminal window; to open the manager
 again later, use the Start menu (Windows) or the Applications folder / Launchpad (macOS).
 The command downloads the latest release, checks it against the release's `SHA256SUMS` and opens it.
@@ -38,7 +38,7 @@ The program then installs itself into a fixed folder in your user account:
 
 ## Using it
 
-1. Open the app. The first time, an **Installed** window says the browser will open the manager page;
+1. Open the app. The first time, an **Installed** window says the manager window will open next;
    click **Open page**. The page starts with three steps: install, reopen Claude, use it in a chat.
 2. **Browse MCP servers** lists ready-made servers: a **Recommended** list at the top and other public
    services below. Click **Install** next to one. For a server that is not listed, click
@@ -48,7 +48,13 @@ The program then installs itself into a fixed folder in your user account:
    reopen, the banner says to open Claude yourself.
 4. If the server needs a sign-in, Claude's first use of it opens the browser to sign in once.
 
-When you are done, close the tab; the program stops on its own a few minutes later.
+Opening the program again while its window is open brings that window to the front. Closing the
+window ends the program (an update in progress finishes first). Documentation links and sign-in pages
+open in your browser. If the window cannot start (on Windows it needs the WebView2 runtime, which
+Windows 11 includes), the page opens in your browser as before.
+
+When you are done, close the window. If the page opened in the browser instead, close the tab; the
+program stops on its own a few minutes later.
 
 ![Installed MCP servers: DeepWiki marked OK, Notion marked Needs sign-in](docs/assets/screens/en-installed.png)
 
@@ -167,6 +173,12 @@ CMM_BRIDGE_BIN="$PWD/dist/Claude MCP Manager.app/Contents/MacOS/claude-mcp-manag
 Environment variables for tests only: `CMM_TEST_CONFIG_DIR`, `CMM_TEST_INSTALL_DIR`,
 `CMM_TEST_BROWSER`, `CMM_TEST_APP_NAME`, `CMM_NO_BROWSER`, `CMM_NO_UPDATE`, `CMM_NO_NOTICE`
 (no Installed window), `CMM_REPORT_URL` (relay address, `http://127.0.0.1` allowed).
+`CMM_NO_BROWSER` and `CMM_TEST_BROWSER` also turn off the window.
+
+The window is built for macOS and for Windows with the MSVC toolchain (releases and CI), which links
+WebView2's loader into the program. A Windows build with the GNU toolchain opens the browser instead;
+to try the window with it, build with `CMM_GNU_WINDOW=1` and put `WebView2Loader.dll` (from the
+`webview2-com-sys` crate's `x64` folder) next to the program.
 
 Problem-report relay (maintainer): run `relay/` on a host with HTTPS in front of it, then set the
 `CMM_REPORT_URL` secret to its `/report` address.
@@ -213,7 +225,7 @@ Claude MCP Manager 讓 Claude 桌面版從 MCP 市集一鍵安裝，也能填網
    irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex
    ```
 
-2. 看到「安裝完成」視窗後按「開啟網頁」，瀏覽器會開啟管理網頁。接著在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的服務，按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
+2. 看到「安裝完成」視窗後按「開啟網頁」，管理工具會開啟自己的視窗，工作列上會出現它的圖示。接著在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的服務，按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
 3. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。「已安裝的MCP」會標出每個 MCP 是正常、需要登入還是有問題。
 4. 遇到問題時，按左側下方的「回報問題」寫下狀況，送出時會附上作業系統、工具版本與錯誤紀錄。
 
