@@ -168,11 +168,14 @@ fn query_param(url: &str, key: &str) -> Option<String> {
     url::form_urlencoded::parse(q.as_bytes()).find(|(k, _)| k == key).map(|(_, v)| v.into_owned())
 }
 
-// The recommended servers, fetched once on a worker thread when the page starts.
+// The recommended servers and the third-party list, fetched once on worker threads when the page
+// starts.
 #[derive(Default)]
 pub struct CatalogState {
     pub checked: bool,
     pub items: Vec<Value>,
+    pub public_checked: bool,
+    pub public: Vec<Value>,
 }
 
 // What the page knows about releases. The lookup and the install run on worker threads, so the
@@ -518,7 +521,10 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
         ("/api/update", Method::Post) => json_resp(200, &start_update(&ctx.update)),
         ("/api/catalog", Method::Get) => {
             let st = ctx.catalog.lock().unwrap();
-            json_resp(200, &json!({ "checked": st.checked, "items": st.items }))
+            json_resp(
+                200,
+                &json!({ "checked": st.checked, "items": st.items, "publicChecked": st.public_checked, "public": st.public }),
+            )
         }
         _ => json_resp(404, &json!({ "error": "not_found" })),
     };

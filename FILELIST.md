@@ -30,6 +30,9 @@
 | `scripts/make-icons.mjs` | Regenerates `assets/AppIcon.icns` and `assets/icon.ico` from the logo SVGs (macOS) |
 | `assets/logo.svg`, `assets/logo-macos.svg` | App logo (full tile, and with the macOS icon margin) |
 | `assets/AppIcon.icns`, `assets/icon.ico` | Generated app icons for macOS and Windows |
+| `scripts/update-third-party.mjs` | Rebuilds the third-party list from the open-source remote MCP list, keeping servers people can use from the manager |
+| `scripts/third-party-overrides.json` | Categories, Chinese and English descriptions, address fixes, extra entries and exclusions for the third-party list |
+| `docs/catalog/third-party.json` | The third-party list the page shows, served on GitHub Pages (rebuilt weekly) |
 | `scripts/privacy-scan.mjs` | Blocks pushes that contain personal or company details |
 | `.githooks/pre-push` | Runs the privacy scan before every push |
 | `docs/prototype/index.html` | First approved screen prototype (fake sample data) |
@@ -37,6 +40,7 @@
 | `docs/prototype/sign-in.html` | Approved prototype for the sign-in tags and when the sign-in page opens |
 | `docs/prototype/api-key.html` | Approved prototype for the Key tags and the Key dialog |
 | `docs/prototype/report-screenshot.html` | Approved prototype for screenshots in a problem report and in the issue |
+| `docs/prototype/third-party-categories.html` | Approved prototype for the third-party categories, with Custom install at the bottom |
 | `docs/index.html`, `docs/zh-tw/index.html` | GitHub Pages homepage, English and Traditional Chinese |
 | `docs/assets/` | Homepage logo and screenshots (fake sample data) |
 | `docs/install.sh`, `docs/install.ps1` | One-line installers for macOS and Windows, served from GitHub Pages; CI runs both against the latest release |
@@ -62,7 +66,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; where an entry's Key goes (`--key=`); backups |
 | `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows; hides helper windows on Windows |
 | `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE); answers Claude while a browser sign-in is still open and brings the tools in when it finishes; opens the sign-in page only through a `sign_in` tool Claude calls after asking; renews a sign-in before it ends; sends the server's Key |
-| `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`), including where a server's Key goes |
+| `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) and the public third-party list, including where a server's Key goes and its category |
 | `rust/apikey.rs` | API Keys: where a server expects one, and storing it in the macOS Keychain or the Windows Credential Manager |
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
 | `rust/oauth.rs` | OAuth client: discovery (asks the server where its sign-in settings are, then the well-known addresses), dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server; refresh-token renewal without the browser; when a sign-in ends |
@@ -77,6 +81,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/report.rs` | Builds a problem report (message, versions, servers, self-check, log tail, the end of Claude's own log for each server without the messages), checks attached screenshots by their bytes, and posts it to the relay |
 | `.cargo/config.toml` | Windows-GNU build flags |
 | `.github/workflows/ci.yml` | Builds and tests on Windows, macOS and Linux; uploads each binary |
+| `.github/workflows/third-party-list.yml` | Weekly (or by hand): rebuilds `docs/catalog/third-party.json` and commits it when it changed |
 | `.github/workflows/release.yml` | On a `v*` tag, builds the binaries, packages the macOS `.app`, and opens a draft release with `SHA256SUMS` |
 | `assets/Info.plist.template` | macOS `.app` Info.plist, version filled in at release time |
 | `scripts/sign-release.mjs` | Signs a draft release's `SHA256SUMS` locally with the release key and publishes it |

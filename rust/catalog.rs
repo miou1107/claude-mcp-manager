@@ -5,7 +5,7 @@
 use serde_json::{json, Value};
 use std::time::Duration;
 
-const MAX_ITEMS: usize = 50;
+const MAX_ITEMS: usize = 200;
 const MAX_TEXT: usize = 120;
 
 pub fn catalog_url() -> Option<String> {
@@ -60,6 +60,7 @@ pub fn sanitize(list: &Value) -> Vec<Value> {
                 "docs": docs,
                 "icon": text(it, "icon"),
                 "needsSignIn": it.get("needsSignIn").and_then(|x| x.as_bool()).unwrap_or(false),
+                "category": Some(text(it, "category")).filter(|c| CATEGORIES.contains(&c.as_str())).unwrap_or_else(|| "other".into()),
                 "desc": { "zh": text(&desc, "zh"), "en": text(&desc, "en") },
                 "apiKey": api_key,
             }))
@@ -68,13 +69,31 @@ pub fn sanitize(list: &Value) -> Vec<Value> {
         .collect()
 }
 
+// The page's categories for the third-party list; anything else shows under "Other".
+const CATEGORIES: [&str; 6] = ["work", "design", "lookup", "dev", "sales", "other"];
+
+// The third-party list is public: it is built weekly from an open-source list of remote MCP servers
+// (scripts/update-third-party.mjs) and served from this repository's GitHub Pages. Tests point it
+// elsewhere; an empty value turns it off, and the page then shows its built-in list.
+const PUBLIC_LIST: &str = "https://miou1107.github.io/claude-mcp-manager/catalog/third-party.json";
+
+pub fn public_url() -> Option<String> {
+    let url = std::env::var("CMM_PUBLIC_CATALOG_URL").unwrap_or_else(|_| PUBLIC_LIST.to_string());
+    Some(url.trim().to_string()).filter(|s| !s.is_empty())
+}
+
 pub fn fetch() -> Result<Vec<Value>, String> {
-    let Some(url) = catalog_url() else {
-        return Ok(Vec::new());
-    };
+    catalog_url().map(|u| fetch_from(&u)).unwrap_or(Ok(Vec::new()))
+}
+
+pub fn fetch_public() -> Result<Vec<Value>, String> {
+    public_url().map(|u| fetch_from(&u)).unwrap_or(Ok(Vec::new()))
+}
+
+fn fetch_from(url: &str) -> Result<Vec<Value>, String> {
     let agent = crate::util::http_agent(Duration::from_secs(8));
     let resp = agent
-        .get(&url)
+        .get(url)
         .timeout(Duration::from_secs(10))
         .call()
         .map_err(|e| e.to_string())?;
@@ -127,6 +146,27 @@ mod tests {
         assert_eq!(out[0]["desc"]["en"], "First");
         assert_eq!(out[1]["id"], "Echo", "a missing id falls back to the name");
         assert!(out[1]["docs"].is_null(), "only https:// documentation links are kept");
+    }
+
+    #[test]
+    fn a_category_the_page_does_not_know_shows_under_other() {
+        let out = sanitize(&json!({ "items": [
+            { "name": "A", "url": "https://a.example/mcp", "category": "work" },
+            { "name": "B", "url": "https://b.example/mcp", "category": "<b>x</b>" },
+            { "name": "C", "url": "https://c.example/mcp" },
+        ] }));
+        let cats: Vec<&str> = out.iter().map(|i| i["category"].as_str().unwrap()).collect();
+        assert_eq!(cats, ["work", "other", "other"]);
+    }
+
+    #[test]
+    fn the_published_third_party_list_is_kept_whole() {
+        let text = include_str!("../docs/catalog/third-party.json");
+        let list: Value = serde_json::from_str(text).unwrap();
+        let n = list["items"].as_array().unwrap().len();
+        let out = sanitize(&list);
+        assert_eq!(out.len(), n, "every published server passes the page's checks");
+        assert!(out.iter().all(|i| i["category"] != "" && i["desc"]["zh"] != ""));
     }
 
     #[test]

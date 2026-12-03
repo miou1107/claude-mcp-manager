@@ -1630,21 +1630,22 @@ button.pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset
         <div class="co-grid" id="companyGrid"></div>
       </section>
 
-      <div class="custom-row">
-        <span data-i18n="notInList"></span>
-        <button type="button" class="btn btn-sm" id="listCustomBtn" data-i18n="customInstall"></button>
-      </div>
-
       <section id="publicSection" class="section-block" aria-labelledby="pubHeading">
         <div class="section-head">
           <div class="section-title-group">
             <h2 id="pubHeading" class="section-title" data-i18n="otherServices"></h2>
           </div>
         </div>
+        <div class="filter-group" id="publicCats" role="group" aria-labelledby="pubHeading"></div>
         <div class="list-panel">
           <ul class="dir-list" id="publicList"></ul>
         </div>
       </section>
+
+      <div class="custom-row">
+        <span data-i18n="notInList"></span>
+        <button type="button" class="btn btn-sm" id="listCustomBtn" data-i18n="customInstall"></button>
+      </div>
 
       <div id="exploreEmpty" class="empty-box" hidden>
         <span data-i18n="noMatch"></span>
@@ -1929,6 +1930,7 @@ const STR = {
     updating: "Updating...",
     upToDate: "Up to date",
     updatedTo: (v) => "Updated to v" + v,
+    cat_all: "All", cat_work: "Work", cat_design: "Design & content", cat_lookup: "Look up", cat_dev: "Developer tools", cat_sales: "Sales & payments", cat_other: "Other",
     managerUpdatedTo: (v) => "MCP Manager updated to v" + v,
     relaunchHint: "Reopen it to use the new version",
     relaunch: "Reopen",
@@ -2045,6 +2047,7 @@ const STR = {
     updating: "更新中...",
     upToDate: "已是最新",
     updatedTo: (v) => "已更新至 v" + v,
+    cat_all: "全部", cat_work: "工作協作", cat_design: "設計內容", cat_lookup: "資料查詢", cat_dev: "開發工具", cat_sales: "銷售付款", cat_other: "其他",
     managerUpdatedTo: (v) => "MCP 管理工具已更新至 v" + v,
     relaunchHint: "重新開啟後才會用新版",
     relaunch: "重新開啟",
@@ -2103,15 +2106,17 @@ const ICONS = {
   edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 2.5l2 2-7.5 7.5H4v-2l7.5-7.5z"/></svg>',
 };
 
-// Public servers anyone can add. The recommended list comes from the program (/api/catalog).
+// Public servers anyone can add. The program fetches the weekly third-party list (/api/catalog);
+// this short list is shown only when that list cannot be fetched.
 const PUBLIC_CATALOG = [
-  { id: "DeepWiki", name: "DeepWiki", docs: "https://docs.devin.ai/work-with-devin/deepwiki-mcp", publisher: "Cognition", url: "https://mcp.deepwiki.com/mcp", desc: { zh: "GitHub 專案文件問答", en: "Q&A on GitHub project docs" } },
-  { id: "Notion", name: "Notion", docs: "https://developers.notion.com/docs/mcp", publisher: "Notion", url: "https://mcp.notion.com/mcp", desc: { zh: "頁面與資料庫讀寫", en: "Read and write pages and databases" } },
-  { id: "GitHub", name: "GitHub", docs: "https://github.com/github/github-mcp-server", publisher: "GitHub", url: "https://api.githubcopilot.com/mcp/", desc: { zh: "程式庫、Issue 與 PR", en: "Repositories, issues and PRs" } },
-  { id: "Linear", name: "Linear", docs: "https://linear.app/docs/mcp", publisher: "Linear", url: "https://mcp.linear.app/mcp", desc: { zh: "專案任務管理", en: "Project task management" } },
-  { id: "Figma", name: "Figma", docs: "https://developers.figma.com/docs/figma-mcp-server/", publisher: "Figma", url: "https://mcp.figma.com/mcp", desc: { zh: "設計稿讀取", en: "Read design files" } },
-  { id: "Sentry", name: "Sentry", docs: "https://docs.sentry.io/product/sentry-mcp/", publisher: "Sentry", url: "https://mcp.sentry.dev/mcp", desc: { zh: "錯誤紀錄查詢", en: "Error log lookup" } },
+  { id: "DeepWiki", name: "DeepWiki", docs: "https://docs.devin.ai/work-with-devin/deepwiki-mcp", publisher: "Cognition", url: "https://mcp.deepwiki.com/mcp", category: "lookup", desc: { zh: "GitHub 專案文件問答", en: "Q&A on GitHub project docs" } },
+  { id: "Notion", name: "Notion", docs: "https://developers.notion.com/docs/mcp", publisher: "Notion", url: "https://mcp.notion.com/mcp", category: "work", desc: { zh: "頁面與資料庫讀寫", en: "Read and write pages and databases" } },
+  { id: "GitHub", name: "GitHub", docs: "https://github.com/github/github-mcp-server", publisher: "GitHub", url: "https://api.githubcopilot.com/mcp/", category: "dev", apiKey: { place: "bearer", signup: "https://github.com/settings/personal-access-tokens" }, desc: { zh: "程式庫、Issue 與 PR", en: "Repositories, issues and PRs" } },
+  { id: "Linear", name: "Linear", docs: "https://linear.app/docs/mcp", publisher: "Linear", url: "https://mcp.linear.app/mcp", category: "work", desc: { zh: "專案任務管理", en: "Project task management" } },
+  { id: "Sentry", name: "Sentry", docs: "https://docs.sentry.io/product/sentry-mcp/", publisher: "Sentry", url: "https://mcp.sentry.dev/mcp", category: "dev", desc: { zh: "錯誤紀錄查詢", en: "Error log lookup" } },
 ];
+const PUBLIC_CATEGORIES = ["work", "design", "lookup", "dev", "sales", "other"];
+function publicList() { return state.publicList && state.publicList.length ? state.publicList : PUBLIC_CATALOG; }
 
 const $ = (id) => document.getElementById(id);
 // The session token arrives in the address; keep it for reloads but take it out of the address bar.
@@ -2133,6 +2138,8 @@ const state = {
   checks: {},          // profile -> { running, done, byName: { name: "ok" | "needs_signin" | "error" } }
   modal: null,         // "add" | "edit" | "restart" | "remove"
   relaunchTo: null,    // version the manager was updated to while this older copy runs
+  publicList: null,    // the weekly third-party list, once fetched
+  publicCat: "all",    // category shown in the third-party list
   editing: null,       // name of the entry being edited
   removing: null,
   lastTrigger: null,
@@ -2158,7 +2165,7 @@ function catalogFor(entry) {
   if (entry.type !== "url") return null;
   const c = state.company.find((i) => norm(i.url) === norm(entry.source));
   if (c) return { item: c, group: "company" };
-  const p = PUBLIC_CATALOG.find((i) => norm(i.url) === norm(entry.source));
+  const p = publicList().find((i) => norm(i.url) === norm(entry.source));
   return p ? { item: p, group: "public" } : null;
 }
 function check() { return state.checks[state.profile] || { running: false, done: false, byName: {} }; }
@@ -2313,10 +2320,25 @@ function matches(item) {
 function renderExplore() {
   $("searchClearBtn").hidden = state.query.length === 0;
   const co = state.company.filter(matches);
-  const pub = PUBLIC_CATALOG.filter(matches);
+  const found = publicList().filter(matches);
+  const catOf = (i) => (PUBLIC_CATEGORIES.includes(i.category) ? i.category : "other");
+  const cats = PUBLIC_CATEGORIES.filter((c) => found.some((i) => catOf(i) === c));
+  if (state.publicCat !== "all" && !cats.includes(state.publicCat)) state.publicCat = "all";
+  const pub = found.filter((i) => state.publicCat === "all" || catOf(i) === state.publicCat);
   $("companySection").hidden = co.length === 0;
-  $("publicSection").hidden = pub.length === 0;
-  $("exploreEmpty").hidden = co.length > 0 || pub.length > 0;
+  $("publicSection").hidden = found.length === 0;
+  $("exploreEmpty").hidden = co.length > 0 || found.length > 0;
+
+  // Category filter: one button per category that has servers, each with its count.
+  const bar = $("publicCats"); bar.innerHTML = "";
+  bar.hidden = cats.length < 2;
+  [["all", found.length]].concat(cats.map((c) => [c, found.filter((i) => catOf(i) === c).length])).forEach(([c, n]) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "filter-pill";
+    b.setAttribute("aria-pressed", String(state.publicCat === c));
+    b.textContent = T("cat_" + c) + " " + n;
+    b.addEventListener("click", () => { state.publicCat = c; renderExplore(); });
+    bar.appendChild(b);
+  });
 
   const grid = $("companyGrid"); grid.innerHTML = "";
   co.forEach((item) => {
@@ -2735,8 +2757,9 @@ async function loadCatalog() {
   try {
     const d = await api("GET", "/api/catalog");
     state.company = d.items || [];
+    state.publicList = d.public || [];
     renderAll();
-    if (!d.checked) setTimeout(loadCatalog, 1000);
+    if (!d.checked || !d.publicChecked) setTimeout(loadCatalog, 1000);
   } catch { /* the page works without recommendations */ }
 }
 

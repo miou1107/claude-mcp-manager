@@ -1,0 +1,883 @@
+{
+ "source": "https://github.com/jaw9c/awesome-remote-mcp-servers",
+ "items": [
+  {
+   "id": "Airtable",
+   "name": "Airtable",
+   "url": "https://mcp.airtable.com/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "線上資料表",
+    "en": "Online databases and tables"
+   }
+  },
+  {
+   "id": "Asana",
+   "name": "Asana",
+   "url": "https://mcp.asana.com/mcp",
+   "category": "work",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "專案任務管理",
+    "en": "Project tasks"
+   }
+  },
+  {
+   "id": "Atlassian",
+   "name": "Atlassian",
+   "url": "https://mcp.atlassian.com/v1/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "Jira 任務與 Confluence 文件",
+    "en": "Jira issues and Confluence pages"
+   }
+  },
+  {
+   "id": "Carbon Voice",
+   "name": "Carbon Voice",
+   "url": "https://mcp.carbonvoice.app",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "語音訊息",
+    "en": "Voice messages"
+   }
+  },
+  {
+   "id": "Circleback",
+   "name": "Circleback",
+   "url": "https://circleback.ai/api/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "會議記錄",
+    "en": "Meeting notes"
+   }
+  },
+  {
+   "id": "ClickUp",
+   "name": "ClickUp",
+   "url": "https://mcp.clickup.com/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "專案任務管理",
+    "en": "Project tasks"
+   }
+  },
+  {
+   "id": "Egnyte",
+   "name": "Egnyte",
+   "url": "https://mcp-server.egnyte.com/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "企業檔案管理",
+    "en": "Business file storage"
+   }
+  },
+  {
+   "id": "Fathom",
+   "name": "Fathom",
+   "url": "https://api.fathom.ai/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "會議記錄",
+    "en": "Meeting notes"
+   }
+  },
+  {
+   "id": "Find-A-Domain",
+   "name": "Find-A-Domain",
+   "url": "https://api.findadomain.dev/mcp",
+   "category": "work",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "網域名稱查詢",
+    "en": "Domain name search"
+   }
+  },
+  {
+   "id": "Fireflies.ai",
+   "name": "Fireflies.ai",
+   "url": "https://api.fireflies.ai/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "會議記錄",
+    "en": "Meeting notes"
+   }
+  },
+  {
+   "id": "Granola",
+   "name": "Granola",
+   "url": "https://mcp.granola.ai/mcp",
+   "category": "work",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "會議記錄",
+    "en": "Meeting notes"
+   }
+  },
+  {
+   "id": "Linear",
+   "name": "Linear",
+   "url": "https://mcp.linear.app/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "docs": "https://linear.app/docs/mcp",
+   "desc": {
+    "zh": "專案任務管理",
+    "en": "Project task management"
+   }
+  },
+  {
+   "id": "monday.com",
+   "name": "monday.com",
+   "url": "https://mcp.monday.com/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "專案任務管理",
+    "en": "Project tasks"
+   }
+  },
+  {
+   "id": "Notion",
+   "name": "Notion",
+   "url": "https://mcp.notion.com/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "docs": "https://developers.notion.com/docs/mcp",
+   "desc": {
+    "zh": "筆記與文件",
+    "en": "Notes and docs"
+   }
+  },
+  {
+   "id": "Otter.ai",
+   "name": "Otter.ai",
+   "url": "https://mcp.otter.ai/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "會議記錄",
+    "en": "Meeting notes"
+   }
+  },
+  {
+   "id": "Read AI",
+   "name": "Read AI",
+   "url": "https://api.read.ai/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "會議記錄",
+    "en": "Meeting notes"
+   }
+  },
+  {
+   "id": "Telnyx",
+   "name": "Telnyx",
+   "url": "https://api.telnyx.com/v2/mcp",
+   "category": "work",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "電話與簡訊",
+    "en": "Calls and text messages"
+   }
+  },
+  {
+   "id": "tl;dv",
+   "name": "tl;dv",
+   "url": "https://mcp.tldv.io/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "會議記錄",
+    "en": "Meeting notes"
+   }
+  },
+  {
+   "id": "Todoist",
+   "name": "Todoist",
+   "url": "https://ai.todoist.net/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "待辦清單",
+    "en": "To-do lists"
+   }
+  },
+  {
+   "id": "Wolfram",
+   "name": "Wolfram",
+   "url": "https://agenttools.wolfram.com/mcp",
+   "category": "work",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "計算與知識查詢",
+    "en": "Computation and knowledge"
+   }
+  },
+  {
+   "id": "Zapier",
+   "name": "Zapier",
+   "url": "https://mcp.zapier.com/api/mcp/mcp",
+   "category": "work",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "串接上千種服務",
+    "en": "Connect thousands of apps"
+   }
+  },
+  {
+   "id": "Canva",
+   "name": "Canva",
+   "url": "https://mcp.canva.com/mcp",
+   "category": "design",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "設計與簡報",
+    "en": "Designs and presentations"
+   }
+  },
+  {
+   "id": "Cloudinary",
+   "name": "Cloudinary",
+   "url": "https://asset-management.mcp.cloudinary.com/mcp",
+   "category": "design",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "圖片與影片素材管理",
+    "en": "Image and video assets"
+   }
+  },
+  {
+   "id": "Gamma",
+   "name": "Gamma",
+   "url": "https://mcp.gamma.app/mcp",
+   "category": "design",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "自動產生簡報",
+    "en": "Generate presentations"
+   }
+  },
+  {
+   "id": "Meta Ads by Pipeboard",
+   "name": "Meta Ads by Pipeboard",
+   "url": "https://mcp.pipeboard.co/meta-ads-mcp",
+   "category": "design",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "Meta 廣告管理",
+    "en": "Meta ads"
+   }
+  },
+  {
+   "id": "Miro",
+   "name": "Miro",
+   "url": "https://mcp.miro.com/",
+   "category": "design",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "線上白板",
+    "en": "Online whiteboard"
+   }
+  },
+  {
+   "id": "Webflow",
+   "name": "Webflow",
+   "url": "https://mcp.webflow.com/mcp",
+   "category": "design",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "網站內容管理",
+    "en": "Website content"
+   }
+  },
+  {
+   "id": "Wix",
+   "name": "Wix",
+   "url": "https://mcp.wix.com/mcp",
+   "category": "design",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "網站內容管理",
+    "en": "Website content"
+   }
+  },
+  {
+   "id": "Apify",
+   "name": "Apify",
+   "url": "https://mcp.apify.com",
+   "category": "lookup",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "網頁資料擷取",
+    "en": "Web data extraction"
+   }
+  },
+  {
+   "id": "Astro Docs",
+   "name": "Astro Docs",
+   "url": "https://mcp.docs.astro.build/mcp",
+   "category": "lookup",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "Astro 網站框架文件",
+    "en": "Astro framework docs"
+   }
+  },
+  {
+   "id": "Audioscrape",
+   "name": "Audioscrape",
+   "url": "https://mcp.audioscrape.com",
+   "category": "lookup",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "Podcast 與音訊內容搜尋",
+    "en": "Search podcasts and audio"
+   }
+  },
+  {
+   "id": "Cloudflare Docs",
+   "name": "Cloudflare Docs",
+   "url": "https://docs.mcp.cloudflare.com/mcp",
+   "category": "lookup",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "Cloudflare 官方文件",
+    "en": "Cloudflare documentation"
+   }
+  },
+  {
+   "id": "DeepWiki",
+   "name": "DeepWiki",
+   "url": "https://mcp.deepwiki.com/mcp",
+   "category": "lookup",
+   "needsSignIn": false,
+   "docs": "https://docs.devin.ai/work-with-devin/deepwiki-mcp",
+   "desc": {
+    "zh": "GitHub 專案文件問答",
+    "en": "Q&A on GitHub project docs"
+   }
+  },
+  {
+   "id": "EAN-Search.org",
+   "name": "EAN-Search.org",
+   "url": "https://www.ean-search.org/mcp",
+   "category": "lookup",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "商品條碼查詢",
+    "en": "Product barcode lookup"
+   }
+  },
+  {
+   "id": "Exa Search",
+   "name": "Exa Search",
+   "url": "https://mcp.exa.ai/mcp",
+   "category": "lookup",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "網路搜尋",
+    "en": "Web search"
+   }
+  },
+  {
+   "id": "MorningStar",
+   "name": "MorningStar",
+   "url": "https://mcp.morningstar.com/mcp",
+   "category": "lookup",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "基金與股票研究資料",
+    "en": "Fund and stock research"
+   }
+  },
+  {
+   "id": "Parallel Search MCP",
+   "name": "Parallel Search MCP",
+   "url": "https://search-mcp.parallel.ai/mcp",
+   "category": "lookup",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "網路搜尋",
+    "en": "Web search"
+   }
+  },
+  {
+   "id": "Parallel Task MCP",
+   "name": "Parallel Task MCP",
+   "url": "https://task-mcp.parallel.ai/mcp",
+   "category": "lookup",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "網路資料研究",
+    "en": "Web research"
+   }
+  },
+  {
+   "id": "Resemble AI",
+   "name": "Resemble AI",
+   "url": "https://mcp.resemble.ai/mcp",
+   "category": "lookup",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "AI 語音生成",
+    "en": "AI voice generation"
+   }
+  },
+  {
+   "id": "SearchAPI",
+   "name": "SearchAPI",
+   "url": "https://www.searchapi.io/mcp",
+   "category": "lookup",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "搜尋引擎結果",
+    "en": "Search engine results"
+   }
+  },
+  {
+   "id": "Simplescraper",
+   "name": "Simplescraper",
+   "url": "https://mcp.simplescraper.io/mcp",
+   "category": "lookup",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "網頁資料擷取",
+    "en": "Web scraping"
+   }
+  },
+  {
+   "id": "ThoughtSpot",
+   "name": "ThoughtSpot",
+   "url": "https://agent.thoughtspot.app/mcp",
+   "category": "lookup",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "資料分析報表",
+    "en": "Analytics"
+   }
+  },
+  {
+   "id": "AWS Knowledge",
+   "name": "AWS Knowledge",
+   "url": "https://knowledge-mcp.global.api.aws",
+   "category": "dev",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "AWS 官方文件",
+    "en": "AWS documentation"
+   }
+  },
+  {
+   "id": "Buildkite",
+   "name": "Buildkite",
+   "url": "https://mcp.buildkite.com/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "自動建置與測試流程",
+    "en": "CI pipelines"
+   }
+  },
+  {
+   "id": "Cloudflare Observability",
+   "name": "Cloudflare Observability",
+   "url": "https://observability.mcp.cloudflare.com/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "Cloudflare 服務紀錄與監控",
+    "en": "Cloudflare logs and monitoring"
+   }
+  },
+  {
+   "id": "Cloudflare Workers",
+   "name": "Cloudflare Workers",
+   "url": "https://bindings.mcp.cloudflare.com/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "Cloudflare Workers 管理",
+    "en": "Manage Cloudflare Workers"
+   }
+  },
+  {
+   "id": "Cortex",
+   "name": "Cortex",
+   "url": "https://mcp.cortex.io/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "開發團隊服務目錄",
+    "en": "Developer portal"
+   }
+  },
+  {
+   "id": "GitHub",
+   "name": "GitHub",
+   "url": "https://api.githubcopilot.com/mcp/",
+   "category": "dev",
+   "needsSignIn": false,
+   "docs": "https://github.com/github/github-mcp-server",
+   "apiKey": {
+    "in": "bearer",
+    "signup": "https://github.com/settings/personal-access-tokens"
+   },
+   "desc": {
+    "zh": "程式庫、Issue 與 PR",
+    "en": "Repositories, issues and PRs"
+   }
+  },
+  {
+   "id": "GitMCP",
+   "name": "GitMCP",
+   "url": "https://gitmcp.io/docs",
+   "category": "dev",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "GitHub 專案文件問答",
+    "en": "Q&A on GitHub project docs"
+   }
+  },
+  {
+   "id": "Globalping",
+   "name": "Globalping",
+   "url": "https://mcp.globalping.dev/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "從世界各地測試網路連線",
+    "en": "Network tests from around the world"
+   }
+  },
+  {
+   "id": "Hugging Face",
+   "name": "Hugging Face",
+   "url": "https://hf.co/mcp",
+   "category": "dev",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "AI 模型與資料集",
+    "en": "AI models and datasets"
+   }
+  },
+  {
+   "id": "Instant",
+   "name": "Instant",
+   "url": "https://mcp.instantdb.com/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "InstantDB 資料庫",
+    "en": "InstantDB database"
+   }
+  },
+  {
+   "id": "Jam",
+   "name": "Jam",
+   "url": "https://mcp.jam.dev/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "錯誤回報與畫面錄影",
+    "en": "Bug reports with recordings"
+   }
+  },
+  {
+   "id": "Javadocs",
+   "name": "Javadocs",
+   "url": "https://www.javadocs.dev/mcp",
+   "category": "dev",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "Java 套件文件",
+    "en": "Java library docs"
+   }
+  },
+  {
+   "id": "Neon",
+   "name": "Neon",
+   "url": "https://mcp.neon.tech/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "Neon 資料庫",
+    "en": "Neon Postgres database"
+   }
+  },
+  {
+   "id": "Netlify",
+   "name": "Netlify",
+   "url": "https://netlify-mcp.netlify.app/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "網站部署",
+    "en": "Website deploys"
+   }
+  },
+  {
+   "id": "Polar Signals",
+   "name": "Polar Signals",
+   "url": "https://api.polarsignals.com/api/mcp/",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "程式效能分析",
+    "en": "Performance profiling"
+   }
+  },
+  {
+   "id": "Port IO",
+   "name": "Port IO",
+   "url": "https://mcp.port.io/v1",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "開發團隊服務目錄",
+    "en": "Developer portal"
+   }
+  },
+  {
+   "id": "Prisma Postgres",
+   "name": "Prisma Postgres",
+   "url": "https://mcp.prisma.io/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "Prisma 資料庫",
+    "en": "Prisma Postgres database"
+   }
+  },
+  {
+   "id": "Semgrep",
+   "name": "Semgrep",
+   "url": "https://mcp.semgrep.ai/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "程式碼安全檢查",
+    "en": "Code security scans"
+   }
+  },
+  {
+   "id": "Sentry",
+   "name": "Sentry",
+   "url": "https://mcp.sentry.dev/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "docs": "https://docs.sentry.io/product/sentry-mcp/",
+   "desc": {
+    "zh": "錯誤紀錄查詢",
+    "en": "Error log lookup"
+   }
+  },
+  {
+   "id": "Supabase",
+   "name": "Supabase",
+   "url": "https://mcp.supabase.com/mcp",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "資料庫與後端服務",
+    "en": "Database and backend"
+   }
+  },
+  {
+   "id": "Vercel",
+   "name": "Vercel",
+   "url": "https://mcp.vercel.com/",
+   "category": "dev",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "網站部署",
+    "en": "Website deploys"
+   }
+  },
+  {
+   "id": "Attio",
+   "name": "Attio",
+   "url": "https://mcp.attio.com/mcp",
+   "category": "sales",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "客戶關係管理",
+    "en": "CRM"
+   }
+  },
+  {
+   "id": "Close CRM",
+   "name": "Close CRM",
+   "url": "https://mcp.close.com/mcp",
+   "category": "sales",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "客戶關係管理",
+    "en": "CRM"
+   }
+  },
+  {
+   "id": "Dodo Payments",
+   "name": "Dodo Payments",
+   "url": "https://mcp.dodopayments.com/mcp",
+   "category": "sales",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "金流與訂單",
+    "en": "Payments and orders"
+   }
+  },
+  {
+   "id": "Intercom",
+   "name": "Intercom",
+   "url": "https://mcp.intercom.com/mcp",
+   "category": "sales",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "客服對話",
+    "en": "Customer conversations"
+   }
+  },
+  {
+   "id": "Mercado Pago",
+   "name": "Mercado Pago",
+   "url": "https://mcp.mercadopago.com/mcp",
+   "category": "sales",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "金流與訂單",
+    "en": "Payments and orders"
+   }
+  },
+  {
+   "id": "PayPal",
+   "name": "PayPal",
+   "url": "https://mcp.paypal.com/mcp",
+   "category": "sales",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "金流與訂單",
+    "en": "Payments and orders"
+   }
+  },
+  {
+   "id": "Plaid",
+   "name": "Plaid",
+   "url": "https://api.dashboard.plaid.com/mcp/mcp",
+   "category": "sales",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "銀行帳戶串接",
+    "en": "Bank account connections"
+   }
+  },
+  {
+   "id": "Ramp",
+   "name": "Ramp",
+   "url": "https://ramp-mcp-remote.ramp.com/mcp",
+   "category": "sales",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "企業卡與費用管理",
+    "en": "Corporate cards and expenses"
+   }
+  },
+  {
+   "id": "Square",
+   "name": "Square",
+   "url": "https://mcp.squareup.com/mcp",
+   "category": "sales",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "金流與訂單",
+    "en": "Payments and orders"
+   }
+  },
+  {
+   "id": "Stripe",
+   "name": "Stripe",
+   "url": "https://mcp.stripe.com/",
+   "category": "sales",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "金流與訂單",
+    "en": "Payments and orders"
+   }
+  },
+  {
+   "id": "Ferryhopper",
+   "name": "Ferryhopper",
+   "url": "https://mcp.ferryhopper.com/mcp",
+   "category": "other",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "渡輪航班與票價",
+    "en": "Ferry routes and fares"
+   }
+  },
+  {
+   "id": "Indeed",
+   "name": "Indeed",
+   "url": "https://mcp.indeed.com/claude/mcp",
+   "category": "other",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "職缺搜尋",
+    "en": "Job search"
+   }
+  },
+  {
+   "id": "LiveScore MCP",
+   "name": "LiveScore MCP",
+   "url": "https://livescoremcp.com/mcp",
+   "category": "other",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "體育賽事比分",
+    "en": "Sports scores"
+   }
+  },
+  {
+   "id": "Peek.com",
+   "name": "Peek.com",
+   "url": "https://mcp.peek.com",
+   "category": "other",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "旅遊活動與體驗預訂",
+    "en": "Book tours and activities"
+   }
+  },
+  {
+   "id": "Turkish Airlines",
+   "name": "Turkish Airlines",
+   "url": "https://mcp.turkishtechlab.com/mcp",
+   "category": "other",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "土耳其航空航班資訊",
+    "en": "Turkish Airlines flights"
+   }
+  },
+  {
+   "id": "zip1.io",
+   "name": "zip1.io",
+   "url": "https://zip1.io/mcp",
+   "category": "other",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "縮短網址",
+    "en": "Short links"
+   }
+  }
+ ]
+}
