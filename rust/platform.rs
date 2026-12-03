@@ -234,9 +234,29 @@ pub fn os_version() -> String {
         std::process::Command::new("uname").arg("-r").output()
     };
     let text = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    // Windows prints "Microsoft Windows [Version 10.0.26100.4349]"; keep the number.
-    match (text.rfind("Version "), text.rfind(']')) {
-        (Some(a), Some(b)) if b > a + 8 => text[a + 8..b].to_string(),
-        _ => text,
+    version_number(&text)
+}
+
+// Windows prints "Microsoft Windows [Version 10.0.26100.4349]", with "Version" in the system's own
+// language and code page (a Chinese Windows gives garbled bytes there); keep the number in brackets.
+fn version_number(text: &str) -> String {
+    match (text.rfind('['), text.rfind(']')) {
+        (Some(a), Some(b)) if b > a => text[a + 1..b]
+            .split_whitespace()
+            .last()
+            .filter(|t| t.chars().all(|c| c.is_ascii_digit() || c == '.'))
+            .map(|t| t.to_string())
+            .unwrap_or_else(|| text.to_string()),
+        _ => text.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod version_tests {
+    #[test]
+    fn windows_version_is_read_whatever_the_language() {
+        assert_eq!(super::version_number("Microsoft Windows [Version 10.0.26100.4349]"), "10.0.26100.4349");
+        assert_eq!(super::version_number("Microsoft Windows [\u{fffd}\u{fffd}\u{fffd}\u{fffd} 10.0.26200.9974]"), "10.0.26200.9974");
+        assert_eq!(super::version_number("15.6.1"), "15.6.1");
     }
 }

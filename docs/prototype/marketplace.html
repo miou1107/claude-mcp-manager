@@ -876,6 +876,29 @@ select:focus-visible {
   color: var(--danger-fg);
 }
 
+/* A tag that does something when clicked: sign in, or enter the Key. */
+button.pill {
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.pill:hover { filter: brightness(0.96); }
+button.pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.key-signup {
+  align-self: flex-start;
+  font-size: 13px;
+  color: var(--accent);
+}
+.key-status {
+  font-size: 13px;
+  color: var(--fg-muted);
+  min-height: 0;
+}
+
 .pill-muted {
   background: var(--tag-bg);
   color: var(--tag-fg);

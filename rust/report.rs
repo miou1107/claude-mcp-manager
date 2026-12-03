@@ -10,6 +10,10 @@ use std::time::Duration;
 const MAX_MESSAGE: usize = 4000;
 const LOG_LINES: usize = 300;
 const MAX_LOG_CHARS: usize = 30_000;
+// Claude's own log for each installed server: lines kept per server, and characters kept per line.
+const CLAUDE_LOG_LINES: usize = 80;
+const CLAUDE_LOG_LINE_CHARS: usize = 400;
+const MAX_CLAUDE_LOGS_CHARS: usize = 30_000;
 
 pub fn report_url() -> Option<String> {
     std::env::var("CMM_REPORT_URL")
@@ -106,6 +110,53 @@ fn profiles(exe: &std::path::Path) -> Vec<Value> {
         .collect()
 }
 
+// Where Claude keeps the logs of a profile: ~/Library/Logs/<profile folder> on macOS, a logs folder
+// inside the profile on Windows.
+fn claude_log_dir(profile_dir: &std::path::Path) -> std::path::PathBuf {
+    if cfg!(target_os = "macos") {
+        let name = profile_dir.file_name().map(|n| n.to_os_string()).unwrap_or_else(|| "Claude".into());
+        platform::home().join("Library").join("Logs").join(name)
+    } else {
+        profile_dir.join("logs")
+    }
+}
+
+// The end of Claude's log for one server: when Claude started it, gave up waiting, or saw it close,
+// and what the bridge wrote. Lines that carry the messages themselves ("Message from client/server")
+// hold the user's own data, such as tool results, and are left out.
+fn claude_server_log(text: &str) -> String {
+    let lines: Vec<String> = text
+        .lines()
+        .filter(|l| !l.contains("Message from client") && !l.contains("Message from server"))
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| {
+            let short: String = l.chars().take(CLAUDE_LOG_LINE_CHARS).collect();
+            if short.len() < l.len() { short + "…" } else { short }
+        })
+        .collect();
+    lines[lines.len().saturating_sub(CLAUDE_LOG_LINES)..].join("\n")
+}
+
+fn claude_logs(exe: &std::path::Path) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut total = 0;
+    for p in platform::claude_profiles() {
+        let Ok(d) = config::read_profile(&p.dir, exe) else { continue };
+        let dir = claude_log_dir(&p.dir);
+        for e in d.entries.iter().filter(|e| e.kind == "url") {
+            let path = dir.join(format!("mcp-server-{}.log", e.name));
+            let Ok(text) = std::fs::read_to_string(&path) else { continue };
+            let log = claude_server_log(&text);
+            if log.is_empty() || total + log.len() > MAX_CLAUDE_LOGS_CHARS {
+                continue;
+            }
+            total += log.len();
+            out.push(json!({ "profile": p.name, "server": e.name, "log": log }));
+        }
+    }
+    out
+}
+
 pub fn build(message: &str, exe: &std::path::Path, checks: Value) -> Value {
     let message: String = message.trim().chars().take(MAX_MESSAGE).collect();
     let mut report = json!({
@@ -116,9 +167,11 @@ pub fn build(message: &str, exe: &std::path::Path, checks: Value) -> Value {
             "arch": std::env::consts::ARCH,
             "osVersion": platform::os_version(),
         },
+        "reportedAt": util::utc_now(),
         "profiles": profiles(exe),
         "checks": checks,
         "log": keep_end(&util::log_tail(LOG_LINES), MAX_LOG_CHARS),
+        "claudeLogs": claude_logs(exe),
     });
     redact(&mut report, &home_forms());
     report
@@ -176,6 +229,19 @@ mod tests {
             assert_eq!(super::report_url().is_some(), ok, "{url}");
         }
         std::env::remove_var("CMM_REPORT_URL");
+    }
+
+    #[test]
+    fn claude_server_logs_leave_out_the_messages_themselves() {
+        let text = "2026-12-03T08:07:23Z [Sample] [info] Message from client: {\"method\":\"tools/call\",\"params\":{\"q\":\"PRIVATE\"}}\n\
+2026-12-03T08:07:24Z [Sample] [info] Message from server: {\"result\":\"PRIVATE\"}\n\
+2026-12-03T08:07:25Z [Sample] [error] Couldn't start for Cowork and Code sessions. Error: Request timed out\n\
+[claude-mcp-manager bridge] started for mcp.example.com\n";
+        let log = super::claude_server_log(text);
+        assert!(!log.contains("PRIVATE"), "{log}");
+        assert!(log.contains("Request timed out") && log.contains("bridge] started"), "{log}");
+        let long = "x".repeat(super::CLAUDE_LOG_LINE_CHARS + 50);
+        assert_eq!(super::claude_server_log(&long).chars().count(), super::CLAUDE_LOG_LINE_CHARS + 1);
     }
 
     use super::keep_end;

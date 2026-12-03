@@ -23,6 +23,7 @@ fn rand_hex(n: usize) -> String {
     v.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+#[derive(Clone)]
 pub struct OAuth {
     file: PathBuf,
     port: u16,
@@ -35,6 +36,8 @@ impl OAuth {
     // keep separate sign-ins. Entries written before profile ids existed pass None and keep the file
     // and port they always had.
     pub fn new(server_url: &str, profile: Option<&str>, install_dir: &Path) -> Self {
+        let canonical = crate::util::canonical_url(server_url);
+        let server_url = canonical.as_str();
         let hash = {
             let mut h = Sha256::new();
             if let Some(p) = profile {
@@ -89,6 +92,22 @@ impl OAuth {
         }
         let _ = std::fs::create_dir_all(self.file.parent().unwrap());
         let _ = write_private(&self.file, &data.to_string());
+    }
+
+    // Lets tests in other modules shorten the sign-in wait and seed the saved sign-in.
+    #[cfg(test)]
+    pub(crate) fn set_wait_for_tests(&mut self, wait: Duration) {
+        self.wait = wait;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_port_for_tests(&mut self, port: u16) {
+        self.port = port;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn save_for_tests(&self, patch: Value) {
+        self.write(patch);
     }
 
     pub fn access_token(&self) -> Option<String> {
@@ -197,7 +216,29 @@ impl OAuth {
     // trying the port, so when the signing-in bridge stops (Claude closed it, or its sign-in failed)
     // the next one takes over rather than waiting out the full time.
     pub fn authorize(&self, resource_metadata: Option<&str>, rejected: Option<&str>) -> Option<String> {
-        let until = std::time::Instant::now() + self.wait;
+        self.obtain(resource_metadata, rejected, true)
+    }
+
+    // Like `authorize`, but never opens the browser: a token another bridge saved, or a renewal with
+    // the saved refresh token. None means the person has to sign in again, which only happens after
+    // Claude asked them (the bridge's sign_in tool) or they clicked the manager page's tag.
+    pub fn renew(&self, resource_metadata: Option<&str>, rejected: Option<&str>) -> Option<String> {
+        self.obtain(resource_metadata, rejected, false)
+    }
+
+    // True when the saved access token runs out within `margin`, so it can be renewed before a
+    // request fails with it. Tokens saved without an expiry are never due.
+    pub fn due(&self, margin: Duration) -> bool {
+        let Some(at) = self.read().get("tokens").and_then(|t| t.get("expires_at")).and_then(|v| v.as_u64()) else {
+            return false;
+        };
+        now_secs() + margin.as_secs() >= at
+    }
+
+    fn obtain(&self, resource_metadata: Option<&str>, rejected: Option<&str>, browser: bool) -> Option<String> {
+        // A renewal only waits for another bridge's renewal, not for a whole browser sign-in.
+        let wait = if browser { self.wait } else { self.wait.min(Duration::from_secs(10)) };
+        let until = std::time::Instant::now() + wait;
         let mut waiting = false;
         loop {
             if let Some(tok) = self.token_other_than(rejected) {
@@ -216,6 +257,9 @@ impl OAuth {
                 // a new refresh token with each renewal does not see the old one used twice.
                 if let Some(tok) = self.refresh(resource_metadata) {
                     return Some(tok);
+                }
+                if !browser {
+                    return None;
                 }
                 return self.sign_in(server, resource_metadata);
             }
@@ -316,7 +360,7 @@ impl OAuth {
             urlencode(&verifier),
             urlencode(&self.server_url),
         );
-        let tokens = match Self::post_token(&token_ep, &client, &client_id, form) {
+        let mut tokens = match Self::post_token(&token_ep, &client, &client_id, form) {
             Ok(t) => t,
             Err((0, e)) => {
                 log("bridge", &format!("token exchange failed: {e}"));
@@ -332,6 +376,7 @@ impl OAuth {
             }
         };
         let access = tokens.get("access_token")?.as_str()?.to_string();
+        stamp_expiry(&mut tokens);
         self.write(json!({ "tokens": tokens }));
         log("bridge", &format!("signed in (renewable: {})", tokens.get("refresh_token").is_some()));
         Some(access)
@@ -377,6 +422,7 @@ impl OAuth {
                 o.insert("refresh_token".into(), json!(refresh));
             }
         }
+        stamp_expiry(&mut tokens);
         self.write(json!({ "tokens": tokens }));
         log("bridge", "renewed the sign-in without the browser");
         Some(access)
@@ -442,6 +488,15 @@ fn as_metadata_urls(as_base: &str) -> Vec<String> {
     let (a_root, a_path) = a.split_last().map(|(r, p)| (vec![r.clone()], p.to_vec())).unwrap_or_default();
     let (o_root, o_path) = o.split_last().map(|(r, p)| (vec![r.clone()], p.to_vec())).unwrap_or_default();
     [a_path, o_path, a_root, o_root].concat()
+}
+
+// Records when the access token runs out, from the server's expires_in, so it can be renewed early.
+fn stamp_expiry(tokens: &mut Value) {
+    if let Some(secs) = tokens.get("expires_in").and_then(|v| v.as_u64()) {
+        if let Some(o) = tokens.as_object_mut() {
+            o.insert("expires_at".into(), json!(now_secs() + secs));
+        }
+    }
 }
 
 fn now_secs() -> u64 {

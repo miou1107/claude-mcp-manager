@@ -21,7 +21,7 @@
 | `src/version.js` | Running version (baked in at build time) |
 | `src/util.js` | Logging to stderr, private file writes, opening the browser |
 | `test/*.test.js` | Tests (`npm test`) |
-| `relay/server.mjs`, `relay/Dockerfile`, `relay/compose.yaml` | Problem-report relay: receives reports from the page and files them as GitHub issues with the maintainer's token |
+| `relay/server.mjs`, `relay/Dockerfile`, `relay/compose.yaml` | Problem-report relay: receives reports from the page and files them as English GitHub issues, assigned to the maintainer, with the maintainer's token |
 | `test/fixtures/` | Fake remote MCP servers (including one with a local-file tool), fake OAuth server, fake browser, LevelDB file writer |
 | `scripts/build.mjs` | Builds `dist/`: macOS `.app` zip, Windows `.exe`, `SHA256SUMS` |
 | `scripts/release.mjs` | Signs and publishes a GitHub Release |
@@ -34,11 +34,13 @@
 | `.githooks/pre-push` | Runs the privacy scan before every push |
 | `docs/prototype/index.html` | First approved screen prototype (fake sample data) |
 | `docs/prototype/marketplace.html` | Approved marketplace prototype the page follows (example sample data) |
+| `docs/prototype/sign-in.html` | Approved prototype for the sign-in tags and when the sign-in page opens |
+| `docs/prototype/api-key.html` | Approved prototype for the Key tags and the Key dialog |
 | `docs/index.html`, `docs/zh-tw/index.html` | GitHub Pages homepage, English and Traditional Chinese |
 | `docs/assets/` | Homepage logo and screenshots (fake sample data) |
 | `docs/install.sh`, `docs/install.ps1` | One-line installers for macOS and Windows, served from GitHub Pages; CI runs both against the latest release |
 | `docs/.nojekyll` | Tells GitHub Pages to serve the folder as plain files |
-| `openspec/` | OpenSpec changes `add-mcp-manager`, `show-profile-account`, `add-update-button`, `add-local-file-params`: proposals, specs, tasks |
+| `openspec/` | OpenSpec changes `add-mcp-manager`, `show-profile-account`, `add-update-button`, `add-local-file-params`, `add-sign-in-tags-and-api-keys`: proposals, specs, tasks |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | Documentation and license |
 
 ## Rust rewrite (`rust/`, in progress)
@@ -53,24 +55,25 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/main.rs` | Entry point: manager page (no arguments), `bridge <url> [--profile=<id>]`, or `restart-claude` (used by an older page after an update) |
 | `rust/manager.rs` | Manager mode: self-install, local server, shows the page in its window (browser if the window cannot start), brings a running window to the front, idle exit for the browser page, latest-release lookup |
 | `rust/window.rs` | The page's own window (WebView2 on Windows, WKWebView on macOS); other addresses open in the browser; macOS menu bar for copy, paste and quit |
-| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, focus endpoint for a second launch, embeds the page; logs every change made from the page |
+| `rust/server.rs` | HTTP server and API behind the page (token and Host checks), version and update endpoints, focus endpoint for a second launch, sign-in and Key endpoints, embeds the page; logs every change made from the page |
 | `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage, then IndexedDB |
 | `rust/leveldb.rs` | Read-only LevelDB reader (log and snappy-compressed table files) |
-| `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; backups |
+| `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; where an entry's Key goes (`--key=`); backups |
 | `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows; hides helper windows on Windows |
-| `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE) |
-| `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) |
+| `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE); answers Claude while a browser sign-in is still open and brings the tools in when it finishes; opens the sign-in page only through a `sign_in` tool Claude calls after asking; renews a sign-in before it ends; sends the server's Key |
+| `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`), including where a server's Key goes |
+| `rust/apikey.rs` | API Keys: where a server expects one, and storing it in the macOS Keychain or the Windows Credential Manager |
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
-| `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server; refresh-token renewal |
-| `rust/claude_app.rs` | Quit and reopen Claude Desktop; after an update the newer installed copy does the restart; Windows test that "no Claude running" counts as closed |
+| `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server; refresh-token renewal without the browser; when a sign-in ends |
+| `rust/claude_app.rs` | Quit and reopen Claude Desktop; after an update the newer installed copy does the restart; Windows test that "no Claude running" counts as closed; on Windows only this sign-in session's Claude is closed, and the log says what kept a restart from closing |
 | `rust/install.rs` | Copy the program into the install folder; Windows swap; once per version, repairs the Start menu shortcut icon only when it is wrong |
 | `rust/updater.rs` | GitHub Releases check (at most hourly per computer), Ed25519 signature and checksum verification, in-place swap |
-| `rust/selfcheck.rs` | After-install checks: installed, config found, each server reachable or needs sign-in |
+| `rust/selfcheck.rs` | After-install checks: installed, config found, each server reachable, signed in or needs sign-in, Key missing or refused; checks a Key before it is stored |
 | `rust/release_key.rs` | Public key that release checksum lists must be signed with |
 | `rust/version.rs` | Running version (from Cargo.toml at build time) |
 | `rust/util.rs` | Logging to stderr and to `logs/` in the install folder, private file writes, opening the browser, HTTPS agent (OS TLS) |
 | `rust/notice.rs` | The "Installed" window shown once after self-install (macOS dialog, Windows message box) |
-| `rust/report.rs` | Builds a problem report (message, versions, servers, self-check, log tail) and posts it to the relay |
+| `rust/report.rs` | Builds a problem report (message, versions, servers, self-check, log tail, the end of Claude's own log for each server without the messages) and posts it to the relay |
 | `.cargo/config.toml` | Windows-GNU build flags |
 | `.github/workflows/ci.yml` | Builds and tests on Windows, macOS and Linux; uploads each binary |
 | `.github/workflows/release.yml` | On a `v*` tag, builds the binaries, packages the macOS `.app`, and opens a draft release with `SHA256SUMS` |
