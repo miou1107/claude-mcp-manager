@@ -257,14 +257,23 @@ impl Remote {
         }
     }
 
-    // The end of a sign-in that outlasted `sign_in_grace`.
+    // The end of a sign-in that outlasted `sign_in_grace`. `signing_in` stays set until the outcome
+    // is recorded, so a retry from Claude in the meantime waits instead of connecting a second time.
     fn finish_sign_in(&self, token: Option<String>, init: Option<String>) {
+        self.settle_sign_in(token, init);
         self.signing_in.store(false, Ordering::SeqCst);
+    }
+
+    fn settle_sign_in(&self, token: Option<String>, init: Option<String>) {
         let Some(tok) = token else {
             let r = "the sign-in was not completed; call this tool to open the sign-in page again".to_string();
             log("bridge", &r);
-            if !matches!(*self.state.lock().unwrap(), Conn::Live) {
-                *self.state.lock().unwrap() = Conn::Down(r);
+            let mut state = self.state.lock().unwrap();
+            if !matches!(*state, Conn::Live) {
+                *state = Conn::Down(r);
+                drop(state);
+                // Claude still shows the "waiting for you to sign in" description; have it read the new one.
+                self.send(json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" }));
             }
             return;
         };
@@ -274,7 +283,10 @@ impl Remote {
         while matches!(*self.state.lock().unwrap(), Conn::Pending) {
             crate::util::sleep_ms(50);
         }
-        if matches!(*self.state.lock().unwrap(), Conn::Live) {
+        // Still connected with a session: nothing to redo. A session that expired while this sign-in
+        // was open (reconnect_and_retry) has no session id, and is connected again here.
+        let was_live = matches!(*self.state.lock().unwrap(), Conn::Live);
+        if was_live && self.session_id.lock().unwrap().is_some() {
             return;
         }
         match self.post(&init) {
@@ -285,12 +297,15 @@ impl Remote {
                 }
                 self.mark_connected();
                 log("bridge", "connected after sign-in");
-                self.send(json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" }));
+                if !was_live {
+                    self.send(json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" }));
+                }
             }
             Err(e) => {
                 let r = reason(&e);
                 log("bridge", &format!("cannot connect after sign-in: {r}"));
                 *self.state.lock().unwrap() = Conn::Down(r);
+                self.send(json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" }));
             }
         }
     }
@@ -708,7 +723,8 @@ mod tests {
                                 json!({ "tools": [ { "name": "real_tool", "inputSchema": { "type": "object" } } ] })
                             };
                             let reply = json!({ "jsonrpc": "2.0", "id": id, "result": result });
-                            tiny_http::Response::from_string(reply.to_string()).with_header(json_header)
+                            let session = tiny_http::Header::from_bytes("mcp-session-id", "session-1").unwrap();
+                            tiny_http::Response::from_string(reply.to_string()).with_header(json_header).with_header(session)
                         }
                     }
                 } else if url == "/mcp" {
@@ -724,12 +740,18 @@ mod tests {
 
     fn test_remote(server: &str, grace: Duration) -> (Arc<Remote>, std::sync::mpsc::Receiver<String>, PathBuf) {
         std::env::set_var("CMM_NO_UPDATE", "1");
-        let dir = std::env::temp_dir().join(format!("cmm-bridge-{}-{}", std::process::id(), grace.as_millis()));
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("cmm-bridge-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (tx, rx) = std::sync::mpsc::channel();
         let url = format!("{server}/mcp");
         let mut oauth = OAuth::new(&url, None, &dir);
         oauth.set_wait_for_tests(Duration::from_secs(5));
+        // A free port from the system: the usual callback port can be taken by another test's server.
+        let free = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        oauth.set_port_for_tests(free.local_addr().unwrap().port());
+        drop(free);
         oauth.save_for_tests(json!({
             "client": { "client_id": "client-1", "token_endpoint_auth_method": "none" },
             "tokens": { "access_token": "expired-access", "refresh_token": "refresh-1" },
@@ -764,6 +786,35 @@ mod tests {
         remote.forward(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }));
         let list: Value = serde_json::from_str(&rx.recv_timeout(Duration::from_secs(2)).unwrap()).unwrap();
         assert_eq!(list["result"]["tools"][0]["name"], "real_tool");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_session_that_expired_during_the_sign_in_is_connected_again_afterwards() {
+        // The server forgot the session and the sign-in then outlasted the grace time: once the
+        // sign-in finishes, the bridge must open a new session, or every later message fails.
+        let server = slow_sign_in_server(0);
+        let (remote, rx, dir) = test_remote(&server, Duration::from_millis(300));
+        *remote.state.lock().unwrap() = Conn::Live;
+        *remote.session_id.lock().unwrap() = None;
+        remote.signing_in.store(true, Ordering::SeqCst);
+        remote.finish_sign_in(Some("fresh-access".into()), Some(initialize().to_string()));
+        assert_eq!(remote.session_id.lock().unwrap().as_deref(), Some("session-1"));
+        assert!(matches!(*remote.state.lock().unwrap(), Conn::Live));
+        assert!(!remote.signing_in.load(Ordering::SeqCst));
+        assert!(rx.try_recv().is_err(), "Claude already had the tools; nothing to tell it");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_sign_in_that_was_not_completed_updates_what_claude_shows() {
+        let server = slow_sign_in_server(0);
+        let (remote, rx, dir) = test_remote(&server, Duration::from_millis(300));
+        *remote.state.lock().unwrap() = Conn::Down(WAITING_FOR_SIGN_IN.into());
+        remote.finish_sign_in(None, Some(initialize().to_string()));
+        assert!(matches!(&*remote.state.lock().unwrap(), Conn::Down(r) if r.contains("not completed")));
+        let note: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(note["method"], "notifications/tools/list_changed");
         let _ = std::fs::remove_dir_all(dir);
     }
 

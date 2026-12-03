@@ -99,6 +99,11 @@ impl OAuth {
     }
 
     #[cfg(test)]
+    pub(crate) fn set_port_for_tests(&mut self, port: u16) {
+        self.port = port;
+    }
+
+    #[cfg(test)]
     pub(crate) fn save_for_tests(&self, patch: Value) {
         self.write(patch);
     }
