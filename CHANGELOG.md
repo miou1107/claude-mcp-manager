@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Screenshots in a problem report**: the **Report a problem** dialog now takes up to 3 screenshots. Take a screenshot and press Ctrl+V (⌘V on macOS) in the dialog, drag an image in, or click **Choose image**; each shows as a thumbnail with a button to remove it. The page shrinks each one to at most 1920 px on its longer side. The issue the maintainer receives shows the screenshots under the user's message; they are stored in the private reports repository, so only people who can read it see them. A file that is not an image is refused in the dialog, and again by the program and the relay, which read the file's first bytes. If a screenshot cannot be stored, the issue still arrives and says why the screenshot is missing.
+
 ## [0.1.18] - 2026-12-03
 
 - **Problem reports carry what is needed to find the cause**: a report from Windows (OPS sign-in page every two minutes) showed only the manager's log, which could not tell why Claude kept restarting the server. Reports now also carry, for each installed server, the end of Claude's own log for it: when Claude started it, gave up waiting for it, or saw it close, and what the bridge wrote there. The lines that hold the messages themselves (tool calls and results, which can hold the user's data) are left out. The Windows version is now read correctly on a Windows set to another language (a Chinese Windows showed garbled text), and the report carries the time it was sent. The issue the relay files is now in English, lists every self-check as a table row, and is assigned to the maintainer (the owner of the reports repository, or `ASSIGNEES` on the relay).

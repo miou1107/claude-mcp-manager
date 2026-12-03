@@ -13,6 +13,8 @@ use tiny_http::{Header, Method, Request, Response};
 const UI_HTML: &str = include_str!("../src/ui/index.html");
 const LOGO_SVG: &str = include_str!("../assets/logo.svg");
 const MAX_BODY: usize = 64 * 1024;
+// A problem report can carry 3 screenshots of up to 4 MB each, sent as base64.
+const MAX_REPORT_BODY: usize = 18 * 1024 * 1024;
 
 pub struct Ctx {
     pub token: String,
@@ -258,7 +260,12 @@ fn build_state(exe: &std::path::Path) -> Value {
 }
 
 // Sends a problem report with the self-check results the page already ran.
-fn send_report(exe: &std::path::Path, checks: &Mutex<HashMap<String, CheckJob>>, message: &str) -> Resp {
+fn send_report(
+    exe: &std::path::Path,
+    checks: &Mutex<HashMap<String, CheckJob>>,
+    message: &str,
+    shots: Vec<Value>,
+) -> Resp {
     if message.trim().is_empty() {
         return json_resp(400, &json!({ "error": "empty_message" }));
     }
@@ -271,7 +278,11 @@ fn send_report(exe: &std::path::Path, checks: &Mutex<HashMap<String, CheckJob>>,
         .iter()
         .map(|(k, v)| (k.clone(), v.checks.clone().unwrap_or(Value::Null)))
         .collect();
-    let payload = crate::report::build(message, exe, Value::Object(checks));
+    let mut payload = crate::report::build(message, exe, Value::Object(checks));
+    // Added after the report is redacted: the images are not text to clean.
+    if !shots.is_empty() {
+        payload["screenshots"] = Value::Array(shots);
+    }
     match crate::report::send(&payload) {
         Ok(()) => {
             crate::util::log("manager", "problem report sent");
@@ -341,7 +352,7 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
             .with_header(header("cache-control", "no-store"))
             .with_header(header(
                 "content-security-policy",
-                "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'",
+                "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:",
             ))
             .with_header(header("x-frame-options", "DENY"));
         let _ = req.respond(resp);
@@ -360,12 +371,13 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
     ctx.last_beat.store(now_ms(), Ordering::SeqCst);
 
     // Read a bounded body for the routes that need it.
+    let limit = if path == "/api/report" { MAX_REPORT_BODY } else { MAX_BODY };
     let mut body = String::new();
     {
-        let mut reader = req.as_reader().take(MAX_BODY as u64 + 1);
+        let mut reader = req.as_reader().take(limit as u64 + 1);
         let _ = reader.read_to_string(&mut body);
     }
-    if body.len() > MAX_BODY {
+    if body.len() > limit {
         let _ = req.respond(json_resp(413, &json!({ "error": "too_large" })));
         return;
     }
@@ -383,7 +395,7 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
 
     let s = |v: &Value, k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
 
-    // Sending a report can take up to 30 seconds; it answers from its own thread so the page and its
+    // Sending a report can take up to 30 seconds, or 2 minutes with screenshots; it answers from its own thread so the page and its
     // heartbeat keep working meanwhile.
     // Checking a Key can take two requests of up to 15 seconds each; the page keeps working meanwhile.
     if path == "/api/key" && method == Method::Post {
@@ -396,8 +408,15 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
     }
     if path == "/api/report" && method == Method::Post {
         let (exe, checks, message) = (ctx.exe.clone(), ctx.checks.clone(), s(&parsed, "message"));
+        let shots = match crate::report::screenshots(parsed.get("screenshots")) {
+            Ok(list) => list,
+            Err(code) => {
+                let _ = req.respond(json_resp(400, &json!({ "error": code })));
+                return;
+            }
+        };
         std::thread::spawn(move || {
-            let _ = req.respond(send_report(&exe, &checks, &message));
+            let _ = req.respond(send_report(&exe, &checks, &message, shots));
         });
         return;
     }

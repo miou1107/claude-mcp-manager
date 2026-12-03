@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>回報問題附截圖原型</title>
+<style>
+:root {
+  --bg: #f4f5f7; --surface: #fff; --fg: #11161d; --fg2: #465160; --muted: #687485;
+  --border: #dfe3ea; --accent: #0c6b63; --accent-hover: #09564f;
+  --ok-fg: #136841; --danger-fg: #b42323; --danger-dot: #dc2626;
+  --asis-bg: #f6f2f2; --asis-border: #c98b8b; --asis-fg: #8a3b3b;
+  --tobe-bg: #eef7f4; --tobe-border: #3f9a83; --tobe-fg: #0a5952;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+body { margin: 0; background: var(--bg); color: var(--fg); }
+main { max-width: 920px; margin: 0 auto; padding: 32px 20px 60px; }
+h1 { font-size: 22px; margin: 0 0 28px; }
+h2 { font-size: 17px; margin: 36px 0 12px; display: flex; align-items: center; gap: 12px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+.frame { border-radius: 10px; padding: 14px 14px 16px; }
+.frame.asis { background: var(--asis-bg); border: 2px dashed var(--asis-border); }
+.frame.tobe { background: var(--tobe-bg); border: 2px solid var(--tobe-border); }
+.mark { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 2px 9px; border-radius: 5px; margin-bottom: 12px; color: #fff; }
+.asis .mark { background: var(--asis-border); }
+.tobe .mark { background: var(--tobe-border); }
+.note { font-size: 13px; margin: 6px 2px 0; }
+.asis .note { color: var(--asis-fg); }
+.tobe .note { color: var(--tobe-fg); }
+
+.os { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 12.5px; font-weight: 400; }
+.os button { border: 0; background: #fff; color: var(--fg2); padding: 4px 10px; font-family: inherit; cursor: pointer; }
+.os button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+.dialog { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: 0 8px 24px rgba(17,22,29,.10); display: flex; flex-direction: column; gap: 8px; }
+.dialog h3 { margin: 0 0 4px; font-size: 15.5px; }
+.report-text { font: inherit; font-size: 14px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #f8f9fb; color: var(--fg); resize: vertical; min-height: 80px; }
+.report-note { color: var(--muted); font-size: 13px; }
+.field-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; }
+.field { font-size: 13px; font-weight: 600; color: var(--fg2); }
+.count { font-size: 12.5px; color: var(--muted); }
+.drop { border: 1.5px dashed #b9c1cc; border-radius: 9px; padding: 14px 12px; text-align: center; background: #fafbfc; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.drop.over { border-color: var(--accent); background: #eef7f4; }
+.drop-main { font-size: 13.5px; color: var(--fg2); font-weight: 600; }
+.drop-hint { font-size: 12.5px; color: var(--muted); }
+.drop-hint kbd { font-family: inherit; background: #eef0f3; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+.thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+.thumbs:empty { display: none; }
+.thumb { position: relative; width: 92px; height: 62px; border-radius: 7px; overflow: hidden; border: 1px solid var(--border); background: #eef0f3; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb button { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(17,22,29,.72); color: #fff; font-size: 13px; line-height: 20px; padding: 0; cursor: pointer; }
+.err { color: var(--danger-fg); font-size: 12.5px; min-height: 0; }
+.err:empty { display: none; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.btn { padding: 7px 13px; border-radius: 8px; border: 1px solid var(--border); background: #f8f9fb; color: var(--fg2); font-size: 13.5px; font-family: inherit; cursor: pointer; }
+.btn-sm { padding: 4px 10px; font-size: 12.5px; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn-primary:hover { background: var(--accent-hover); }
+.sent { color: var(--ok-fg); font-weight: 600; text-align: center; font-size: 13.5px; }
+
+.issue { background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 14px 16px; font-family: -apple-system, "Segoe UI", system-ui, sans-serif; font-size: 13px; color: #1f2328; }
+.issue-title { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+.issue h4 { font-size: 14px; margin: 14px 0 6px; padding-bottom: 4px; border-bottom: 1px solid #d8dee4; }
+.issue pre { background: #f6f8fa; border-radius: 6px; padding: 8px 10px; margin: 0; font-size: 12px; white-space: pre-wrap; }
+.issue ul { margin: 0; padding-left: 18px; }
+.issue .shots { display: flex; flex-direction: column; gap: 8px; }
+.issue .shots img { max-width: 100%; border: 1px solid #d0d7de; border-radius: 6px; display: block; }
+.issue .more { color: #59636e; }
+</style>
+</head>
+<body>
+<main>
+<h1>回報問題附截圖原型</h1>
+
+<h2>回報問題視窗 <span class="os" role="group" aria-label="作業系統"><button type="button" data-os="win" aria-pressed="true">Windows</button><button type="button" data-os="mac" aria-pressed="false">Mac</button></span></h2>
+<div class="pair">
+  <div class="frame asis">
+    <span class="mark">目前的畫面</span>
+    <div class="dialog">
+      <h3>回報問題</h3>
+      <textarea class="report-text" rows="3" placeholder="例：安裝 OPS 後顯示「有問題」" readonly></textarea>
+      <span class="report-note">送出時會附上作業系統、工具版本與錯誤紀錄</span>
+      <div class="actions"><span class="btn">取消</span><span class="btn btn-primary">送出</span></div>
+    </div>
+    <p class="note">只能輸入文字</p>
+  </div>
+  <div class="frame tobe">
+    <span class="mark">調整後的畫面</span>
+    <div class="dialog" id="dialog">
+      <h3>回報問題</h3>
+      <textarea class="report-text" id="text" rows="3" placeholder="例：安裝 OPS 後顯示「有問題」"></textarea>
+      <div class="field-row"><span class="field">畫面截圖</span><span class="count" id="count">最多 3 張</span></div>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="drop" id="drop">
+        <span class="drop-main">貼上或拖曳截圖</span>
+        <span class="drop-hint" id="hint"></span>
+        <button type="button" class="btn btn-sm" id="pick">選擇圖片</button>
+        <input type="file" id="file" accept="image/*" multiple hidden>
+      </div>
+      <div class="err" id="err" aria-live="polite"></div>
+      <span class="report-note">送出時會附上作業系統、工具版本與錯誤紀錄</span>
+      <span class="sent" id="sent" hidden>已送出回報</span>
+      <div class="actions"><button type="button" class="btn" id="cancel">取消</button><button type="button" class="btn btn-primary" id="send">送出</button></div>
+    </div>
+    <p class="note">可貼上、拖曳或選擇圖片</p>
+  </div>
+</div>
+
+<h2>GitHub 回報單內容</h2>
+<div class="pair">
+  <div class="frame asis">
+    <span class="mark">目前的畫面</span>
+    <div class="issue">
+      <p class="issue-title">[Report] v0.1.18 windows: After installing OPS it shows a problem</p>
+      <h4>What the user wrote</h4>
+      <pre>After installing OPS it shows a problem</pre>
+      <h4>Environment</h4>
+      <ul><li>App version: v0.1.18</li><li>OS: windows 10.0.26200 (x86_64)</li></ul>
+      <h4>Self-check</h4>
+      <p class="more">…</p>
+    </div>
+    <p class="note">回報單只有文字與紀錄</p>
+  </div>
+  <div class="frame tobe">
+    <span class="mark">調整後的畫面</span>
+    <div class="issue">
+      <p class="issue-title">[Report] v0.1.18 windows: After installing OPS it shows a problem</p>
+      <h4>What the user wrote</h4>
+      <pre id="issueText">After installing OPS it shows a problem</pre>
+      <h4>Screenshots</h4>
+      <div class="shots" id="issueShots"></div>
+      <h4>Environment</h4>
+      <ul><li>App version: v0.1.18</li><li>OS: windows 10.0.26200 (x86_64)</li></ul>
+      <h4>Self-check</h4>
+      <p class="more">…</p>
+    </div>
+    <p class="note">截圖存放在私人專案，只有你看得到</p>
+  </div>
+</div>
+</main>
+<script>
+const MAX = 3;
+const $ = (id) => document.getElementById(id);
+const shots = [];
+const hints = {
+  win: "按 <kbd>Win</kbd>＋<kbd>Shift</kbd>＋<kbd>S</kbd> 截圖後按 <kbd>Ctrl</kbd>＋<kbd>V</kbd>",
+  mac: "按 <kbd>⌃</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>4</kbd> 截圖後按 <kbd>⌘</kbd><kbd>V</kbd>",
+};
+function setOs(os) {
+  $("hint").innerHTML = hints[os];
+  document.querySelectorAll(".os button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.os === os)));
+}
+document.querySelectorAll(".os button").forEach((b) => b.addEventListener("click", () => setOs(b.dataset.os)));
+setOs(/Mac/.test(navigator.platform) ? "mac" : "win");
+
+// A sample screenshot so the issue shows what an attached picture looks like before anything is added.
+const sample = "data:image/svg+xml;utf8," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300"><rect width="640" height="300" fill="#f3f4f6"/>' +
+  '<rect x="20" y="20" width="600" height="260" rx="10" fill="#fff" stroke="#d0d7de"/>' +
+  '<rect x="20" y="20" width="600" height="34" rx="10" fill="#e9ecef"/><circle cx="42" cy="37" r="6" fill="#f87171"/><circle cx="62" cy="37" r="6" fill="#fbbf24"/><circle cx="82" cy="37" r="6" fill="#34d399"/>' +
+  '<text x="50" y="110" font-family="Segoe UI, sans-serif" font-size="20" fill="#11161d">OPS</text>' +
+  '<rect x="50" y="130" width="420" height="44" rx="8" fill="#fdecec"/>' +
+  '<text x="66" y="158" font-family="Segoe UI, sans-serif" font-size="15" fill="#b42323">Request timed out</text>' +
+  '<rect x="50" y="196" width="300" height="12" rx="6" fill="#e5e7eb"/><rect x="50" y="218" width="220" height="12" rx="6" fill="#e5e7eb"/></svg>');
+
+function render() {
+  $("thumbs").innerHTML = "";
+  shots.forEach((src, i) => {
+    const t = document.createElement("div");
+    t.className = "thumb";
+    t.innerHTML = '<img alt=""><button type="button" aria-label="移除圖片">×</button>';
+    t.querySelector("img").src = src;
+    t.querySelector("button").onclick = () => { shots.splice(i, 1); $("err").textContent = ""; render(); };
+    $("thumbs").appendChild(t);
+  });
+  $("count").textContent = shots.length ? `${shots.length} / ${MAX} 張` : `最多 ${MAX} 張`;
+  $("drop").hidden = shots.length >= MAX;
+  const list = shots.length ? shots : [sample];
+  $("issueShots").innerHTML = "";
+  list.forEach((src) => { const img = document.createElement("img"); img.alt = ""; img.src = src; $("issueShots").appendChild(img); });
+}
+function add(files) {
+  $("err").textContent = "";
+  for (const f of files) {
+    if (!f.type.startsWith("image/")) { $("err").textContent = "只能附上圖片"; continue; }
+    if (shots.length >= MAX) { $("err").textContent = `最多附 ${MAX} 張截圖`; break; }
+    const r = new FileReader();
+    r.onload = () => { if (shots.length < MAX) { shots.push(r.result); render(); } };
+    r.readAsDataURL(f);
+  }
+}
+$("pick").onclick = () => $("file").click();
+$("file").onchange = (e) => { add(e.target.files); e.target.value = ""; };
+$("dialog").addEventListener("paste", (e) => {
+  const files = [...e.clipboardData.items].filter((i) => i.kind === "file").map((i) => i.getAsFile());
+  if (files.length) { e.preventDefault(); add(files); }
+});
+const drop = $("drop");
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => add(e.dataTransfer.files));
+$("text").addEventListener("input", () => { $("issueText").textContent = $("text").value.trim() || "After installing OPS it shows a problem"; });
+$("cancel").onclick = () => { shots.length = 0; $("text").value = ""; $("err").textContent = ""; $("sent").hidden = true; render(); };
+$("send").onclick = () => {
+  if (!$("text").value.trim()) { $("text").focus(); return; }
+  $("sent").hidden = false;
+  setTimeout(() => $("sent").hidden = true, 1500);
+};
+render();
+</script>
+</body>
+</html>

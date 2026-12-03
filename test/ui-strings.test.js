@@ -8,8 +8,8 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const page = fs.readFileSync(path.join(ROOT, "src/ui/index.html"), "utf8");
 // The marketplace prototype the owner approved on 2026-12-01 (sample data replaced with examples).
 const prototype = fs.readFileSync(path.join(ROOT, "docs/prototype/marketplace.html"), "utf8");
-// Sign-in tags and API Key prototypes, approved by the owner on 2026-12-03.
-const laterPrototypes = ["sign-in.html", "api-key.html"]
+// Sign-in tags, API Key and report screenshot prototypes, approved by the owner on 2026-12-03.
+const laterPrototypes = ["sign-in.html", "api-key.html", "report-screenshot.html"]
   .map((f) => fs.readFileSync(path.join(ROOT, "docs/prototype", f), "utf8")).join("\n");
 
 // Chinese text the owner approved on 2026-11-30 for cases the prototype does not show.
