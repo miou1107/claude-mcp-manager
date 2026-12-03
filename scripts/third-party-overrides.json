@@ -1,0 +1,446 @@
+{
+ "_about": "Used by scripts/update-third-party.mjs. categories: the page's categories, in order, with the source list's category names (lower case) that go in each; anything else is \"other\". servers: per server name, a fixed address, category, documentation link, or description. exclude: servers left out of the list. extra: servers added as they are.",
+ "categories": {
+  "work": [
+   "productivity",
+   "project management",
+   "meeting notes",
+   "document management",
+   "communication",
+   "scheduling",
+   "agent productivity",
+   "memory",
+   "learning",
+   "automation"
+  ],
+  "design": [
+   "design",
+   "cms",
+   "asset management",
+   "social media",
+   "advertising",
+   "video platform",
+   "website hosting"
+  ],
+  "lookup": [
+   "search",
+   "web search",
+   "web research",
+   "documentation",
+   "rag-as-a-service",
+   "data analysis",
+   "data analytics",
+   "market intelligence",
+   "scientific research",
+   "specialised dataset",
+   "web scraping",
+   "web data extraction platform",
+   "product data",
+   "mapping",
+   "forecasting"
+  ],
+  "dev": [
+   "software development",
+   "developer tools",
+   "database",
+   "internal developer portal",
+   "observability",
+   "security",
+   "ai evaluation",
+   "threat intelligence"
+  ],
+  "sales": [
+   "payments",
+   "e-commerce",
+   "crm",
+   "customer support",
+   "outbound phone calls"
+  ]
+ },
+ "exclude": [
+  "GitHub",
+  "Figma",
+  "Remote MCP",
+  "Hive Intelligence",
+  "OneContext",
+  "Scorecard",
+  "SubwayInfo NYC",
+  "Metro MCP",
+  "OpenZeppelin Cairo Contracts",
+  "OpenZeppelin Solidity Contracts",
+  "OpenZeppelin Stellar Contracts",
+  "OpenZeppelin Stylus Contracts",
+  "Listenetic",
+  "mypromind.com",
+  "Reeve",
+  "Zine",
+  "Invidio",
+  "TweetSave",
+  "VibeMarketing",
+  "WebZum",
+  "BGPT",
+  "Context Awesome",
+  "Octagon",
+  "Zenable",
+  "Dialer",
+  "Sienna by Knobs.co"
+ ],
+ "extra": [
+  {
+   "id": "GitHub",
+   "name": "GitHub",
+   "url": "https://api.githubcopilot.com/mcp/",
+   "category": "dev",
+   "needsSignIn": false,
+   "docs": "https://github.com/github/github-mcp-server",
+   "apiKey": {
+    "in": "bearer",
+    "signup": "https://github.com/settings/personal-access-tokens"
+   },
+   "desc": {
+    "zh": "程式庫、Issue 與 PR",
+    "en": "Repositories, issues and PRs"
+   }
+  }
+ ],
+ "servers": {
+  "Airtable": {
+   "category": "work",
+   "zh": "線上資料表",
+   "en": "Online databases and tables"
+  },
+  "Apify": {
+   "zh": "網頁資料擷取",
+   "en": "Web data extraction"
+  },
+  "Astro Docs": {
+   "zh": "Astro 網站框架文件",
+   "en": "Astro framework docs"
+  },
+  "Atlassian": {
+   "url": "https://mcp.atlassian.com/v1/mcp",
+   "category": "work",
+   "zh": "Jira 任務與 Confluence 文件",
+   "en": "Jira issues and Confluence pages"
+  },
+  "Attio": {
+   "zh": "客戶關係管理",
+   "en": "CRM"
+  },
+  "Audioscrape": {
+   "zh": "Podcast 與音訊內容搜尋",
+   "en": "Search podcasts and audio"
+  },
+  "AWS Knowledge": {
+   "zh": "AWS 官方文件",
+   "en": "AWS documentation"
+  },
+  "Buildkite": {
+   "zh": "自動建置與測試流程",
+   "en": "CI pipelines"
+  },
+  "Canva": {
+   "zh": "設計與簡報",
+   "en": "Designs and presentations"
+  },
+  "Circleback": {
+   "zh": "會議記錄",
+   "en": "Meeting notes"
+  },
+  "ClickUp": {
+   "zh": "專案任務管理",
+   "en": "Project tasks"
+  },
+  "Close CRM": {
+   "zh": "客戶關係管理",
+   "en": "CRM"
+  },
+  "Cloudflare Docs": {
+   "zh": "Cloudflare 官方文件",
+   "en": "Cloudflare documentation"
+  },
+  "Cloudflare Observability": {
+   "zh": "Cloudflare 服務紀錄與監控",
+   "en": "Cloudflare logs and monitoring"
+  },
+  "Cloudflare Workers": {
+   "zh": "Cloudflare Workers 管理",
+   "en": "Manage Cloudflare Workers"
+  },
+  "Cloudinary": {
+   "zh": "圖片與影片素材管理",
+   "en": "Image and video assets"
+  },
+  "DeepWiki": {
+   "category": "lookup",
+   "docs": "https://docs.devin.ai/work-with-devin/deepwiki-mcp",
+   "zh": "GitHub 專案文件問答",
+   "en": "Q&A on GitHub project docs"
+  },
+  "Egnyte": {
+   "zh": "企業檔案管理",
+   "en": "Business file storage"
+  },
+  "Exa Search": {
+   "zh": "網路搜尋",
+   "en": "Web search"
+  },
+  "Fathom": {
+   "zh": "會議記錄",
+   "en": "Meeting notes"
+  },
+  "Fireflies.ai": {
+   "zh": "會議記錄",
+   "en": "Meeting notes"
+  },
+  "Gamma": {
+   "zh": "自動產生簡報",
+   "en": "Generate presentations"
+  },
+  "GitMCP": {
+   "zh": "GitHub 專案文件問答",
+   "en": "Q&A on GitHub project docs"
+  },
+  "Globalping": {
+   "zh": "從世界各地測試網路連線",
+   "en": "Network tests from around the world"
+  },
+  "Google Big Query": {
+   "zh": "BigQuery 資料查詢",
+   "en": "Query BigQuery"
+  },
+  "Google Compute Engine": {
+   "zh": "Google 雲端主機管理",
+   "en": "Google Cloud virtual machines"
+  },
+  "Google GKE": {
+   "zh": "Google 雲端容器管理",
+   "en": "Google Kubernetes Engine"
+  },
+  "Google Maps": {
+   "zh": "地圖、地點與路線",
+   "en": "Maps, places and routes"
+  },
+  "Granola": {
+   "zh": "會議記錄",
+   "en": "Meeting notes"
+  },
+  "Hugging Face": {
+   "zh": "AI 模型與資料集",
+   "en": "AI models and datasets"
+  },
+  "Indeed": {
+   "zh": "職缺搜尋",
+   "en": "Job search"
+  },
+  "Instant": {
+   "zh": "InstantDB 資料庫",
+   "en": "InstantDB database"
+  },
+  "Intercom": {
+   "zh": "客服對話",
+   "en": "Customer conversations"
+  },
+  "Jam": {
+   "zh": "錯誤回報與畫面錄影",
+   "en": "Bug reports with recordings"
+  },
+  "Javadocs": {
+   "zh": "Java 套件文件",
+   "en": "Java library docs"
+  },
+  "Linear": {
+   "category": "work",
+   "docs": "https://linear.app/docs/mcp",
+   "zh": "專案任務管理",
+   "en": "Project task management"
+  },
+  "Mercado Pago": {
+   "zh": "金流與訂單",
+   "en": "Payments and orders"
+  },
+  "Miro": {
+   "zh": "線上白板",
+   "en": "Online whiteboard"
+  },
+  "monday.com": {
+   "zh": "專案任務管理",
+   "en": "Project tasks"
+  },
+  "MorningStar": {
+   "zh": "基金與股票研究資料",
+   "en": "Fund and stock research"
+  },
+  "Neon": {
+   "zh": "Neon 資料庫",
+   "en": "Neon Postgres database"
+  },
+  "Netlify": {
+   "zh": "網站部署",
+   "en": "Website deploys"
+  },
+  "Notion": {
+   "url": "https://mcp.notion.com/mcp",
+   "docs": "https://developers.notion.com/docs/mcp",
+   "zh": "筆記與文件",
+   "en": "Notes and docs"
+  },
+  "Otter.ai": {
+   "zh": "會議記錄",
+   "en": "Meeting notes"
+  },
+  "Parallel Search MCP": {
+   "zh": "網路搜尋",
+   "en": "Web search"
+  },
+  "Parallel Task MCP": {
+   "zh": "網路資料研究",
+   "en": "Web research"
+  },
+  "PayPal": {
+   "zh": "金流與訂單",
+   "en": "Payments and orders"
+  },
+  "Plaid": {
+   "zh": "銀行帳戶串接",
+   "en": "Bank account connections"
+  },
+  "Prisma Postgres": {
+   "zh": "Prisma 資料庫",
+   "en": "Prisma Postgres database"
+  },
+  "Ramp": {
+   "zh": "企業卡與費用管理",
+   "en": "Corporate cards and expenses"
+  },
+  "Read AI": {
+   "zh": "會議記錄",
+   "en": "Meeting notes"
+  },
+  "SearchAPI": {
+   "zh": "搜尋引擎結果",
+   "en": "Search engine results"
+  },
+  "Sentry": {
+   "docs": "https://docs.sentry.io/product/sentry-mcp/",
+   "zh": "錯誤紀錄查詢",
+   "en": "Error log lookup"
+  },
+  "Simplescraper": {
+   "zh": "網頁資料擷取",
+   "en": "Web scraping"
+  },
+  "Square": {
+   "zh": "金流與訂單",
+   "en": "Payments and orders"
+  },
+  "Stripe": {
+   "zh": "金流與訂單",
+   "en": "Payments and orders"
+  },
+  "Supabase": {
+   "zh": "資料庫與後端服務",
+   "en": "Database and backend"
+  },
+  "Telnyx": {
+   "zh": "電話與簡訊",
+   "en": "Calls and text messages"
+  },
+  "ThoughtSpot": {
+   "zh": "資料分析報表",
+   "en": "Analytics"
+  },
+  "tl;dv": {
+   "zh": "會議記錄",
+   "en": "Meeting notes"
+  },
+  "Todoist": {
+   "zh": "待辦清單",
+   "en": "To-do lists"
+  },
+  "Turkish Airlines": {
+   "zh": "土耳其航空航班資訊",
+   "en": "Turkish Airlines flights"
+  },
+  "Vercel": {
+   "zh": "網站部署",
+   "en": "Website deploys"
+  },
+  "Webflow": {
+   "zh": "網站內容管理",
+   "en": "Website content"
+  },
+  "Wix": {
+   "zh": "網站內容管理",
+   "en": "Website content"
+  },
+  "Wolfram": {
+   "zh": "計算與知識查詢",
+   "en": "Computation and knowledge"
+  },
+  "Zapier": {
+   "zh": "串接上千種服務",
+   "en": "Connect thousands of apps"
+  },
+  "zip1.io": {
+   "zh": "縮短網址",
+   "en": "Short links"
+  },
+  "Asana": {
+   "zh": "專案任務管理",
+   "en": "Project tasks"
+  },
+  "Carbon Voice": {
+   "zh": "語音訊息",
+   "en": "Voice messages"
+  },
+  "Semgrep": {
+   "zh": "程式碼安全檢查",
+   "en": "Code security scans"
+  },
+  "Port IO": {
+   "zh": "開發團隊服務目錄",
+   "en": "Developer portal"
+  },
+  "Cortex": {
+   "zh": "開發團隊服務目錄",
+   "en": "Developer portal"
+  },
+  "Polar Signals": {
+   "zh": "程式效能分析",
+   "en": "Performance profiling"
+  },
+  "Meta Ads by Pipeboard": {
+   "zh": "Meta 廣告管理",
+   "en": "Meta ads"
+  },
+  "Resemble AI": {
+   "zh": "AI 語音生成",
+   "en": "AI voice generation"
+  },
+  "Dodo Payments": {
+   "zh": "金流與訂單",
+   "en": "Payments and orders"
+  },
+  "Peek.com": {
+   "zh": "旅遊活動與體驗預訂",
+   "en": "Book tours and activities"
+  },
+  "Ferryhopper": {
+   "zh": "渡輪航班與票價",
+   "en": "Ferry routes and fares"
+  },
+  "LiveScore MCP": {
+   "zh": "體育賽事比分",
+   "en": "Sports scores"
+  },
+  "EAN-Search.org": {
+   "zh": "商品條碼查詢",
+   "en": "Product barcode lookup"
+  },
+  "Find-A-Domain": {
+   "zh": "網域名稱查詢",
+   "en": "Domain name search"
+  }
+ }
+}

@@ -261,6 +261,17 @@ pub fn run_manager() {
             st.items = r.unwrap_or_default();
             st.checked = true;
         });
+        // The third-party list; without it the page shows its built-in one.
+        let shared = catalog.clone();
+        std::thread::spawn(move || {
+            let r = crate::catalog::fetch_public();
+            if let Err(e) = &r {
+                util::log("manager", &format!("third-party list: {e}"));
+            }
+            let mut st = shared.lock().unwrap();
+            st.public = r.unwrap_or_default();
+            st.public_checked = true;
+        });
     }
 
     let ctx_update = update.clone();

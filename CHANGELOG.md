@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Third-party services by category, updated every week**: the marketplace listed only six third-party services, built into the program. It now reads a public list of 79 services from this project's website each time it opens, grouped into Work, Design & content, Look up, Developer tools, Sales & payments and Other. A weekly job rebuilds the list from an open-source list of remote MCP servers and keeps only the ones that work with the manager: they answer over Streamable HTTP and need no sign-in or let the manager register. GitHub now asks for a personal access token, since its sign-in does not let other programs register; Figma is left out, since its sign-in refuses the manager. **Custom install** moved to the bottom of the page.
+
 ## [1.0.2] - 2026-12-03
 
 - **The page says when the manager itself was updated**: after an update, the open manager kept running the old version, and the page only offered to restart Claude, so it was not clear the manager needed reopening. Now the page says **MCP Manager updated to v…** with a **Reopen** button; pressing it closes the manager and opens the newly installed version on the same address. The page also shows this when Claude's background update installed a newer copy while the page was open (it looks once a minute).

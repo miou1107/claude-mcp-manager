@@ -85,6 +85,14 @@ program stops on its own a few minutes later.
   `desc.zh` / `desc.en` are optional, and items without a URL are not shown. `apiKey` says where the
   server expects the Key: `{"in": "bearer"}`, `{"in": "header", "name": "X-Api-Key"}` or
   `{"in": "query", "name": "key"}`, plus an optional `https://` `signup` page where people get one.
+- **Other third-party services**: a public list in this repository, `docs/catalog/third-party.json`,
+  served on GitHub Pages and read each time the page opens, grouped by category (Work, Design &
+  content, Look up, Developer tools, Sales & payments, Other). A weekly workflow rebuilds it from the
+  open-source [awesome-remote-mcp-servers](https://github.com/jaw9c/awesome-remote-mcp-servers) list
+  with `node scripts/update-third-party.mjs`, keeping only servers that answer over Streamable HTTP and
+  either need no sign-in or let this program register for one. Categories, descriptions and exclusions
+  are in `scripts/third-party-overrides.json`. When the list cannot be fetched the page shows a short
+  built-in one. **Custom install** is at the bottom of the page.
 - **Report a problem** (under the side panel): sends what you type to the maintainer, who receives it
   as a GitHub issue together with the operating system, the app version, the installed server names,
   the self-check results, the end of the program's log and, for each installed server, the end of
@@ -251,7 +259,7 @@ Claude MCP Manager 讓 Claude 桌面版從 MCP 市集一鍵安裝，也能填網
    irm https://miou1107.github.io/claude-mcp-manager/install.ps1 | iex
    ```
 
-2. 看到「安裝完成」視窗後按「開啟網頁」，管理工具會開啟自己的視窗，工作列上會出現它的圖示。接著在「瀏覽 MCP 市集」找到要用的服務按「安裝」；清單裡沒有的服務，按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
+2. 看到「安裝完成」視窗後按「開啟網頁」，管理工具會開啟自己的視窗，工作列上會出現它的圖示。接著在「瀏覽 MCP 市集」找到要用的服務按「安裝」，其他第三方服務可以按分類找，清單每週自動更新；清單裡沒有的服務，捲到最下面按「自訂安裝」填入名稱與網址。最後按「重新啟動 Claude」。
 3. 第一次在 Claude 使用需要登入的服務時，瀏覽器會自動打開登入頁。「已安裝的MCP」會標出每個 MCP 是正常、需要登入還是有問題。
 4. 遇到問題時，按左側下方的「回報問題」寫下狀況，送出時會附上作業系統、工具版本與錯誤紀錄。
 
