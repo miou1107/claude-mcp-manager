@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- **Screenshots in a problem report**: the **Report a problem** dialog now takes up to 3 screenshots. Take a screenshot and press Ctrl+V (⌘V on macOS) in the dialog, drag an image in, or click **Choose image**; each shows as a thumbnail with a button to remove it. The page shrinks each one to at most 1920 px on its longer side. The issue the maintainer receives shows the screenshots under the user's message; they are stored in the private reports repository, so only people who can read it see them. A file that is not an image is refused in the dialog, and again by the program and the relay, which read the file's first bytes. If a screenshot cannot be stored, the issue still arrives and says why the screenshot is missing.
+- **Screenshots in a problem report**: the **Report a problem** dialog now takes up to 3 screenshots. Take a screenshot and press Ctrl+V (⌘V on macOS) in the dialog, drag an image in, or click **Choose image**; each shows as a thumbnail with a button to remove it. The page shrinks each one to at most 1920 px on its longer side. The issue the maintainer receives shows the screenshots under the user's message; they are stored in the private reports repository, so only people who can read it see them. A file that is not an image is refused in the dialog, and again by the program and the relay, which read the file's first bytes. If a screenshot cannot be stored, the issue still arrives and says why the screenshot is missing. The relay needs this version too: an older relay refuses a report with screenshots as too large, so update the relay before releasing the app.
 
 ## [0.1.18] - 2026-12-03
 

@@ -209,6 +209,8 @@ Without Docker, `node relay/server.mjs` with the same variables works too; it li
 unless `HOST` says otherwise, so only the HTTPS proxy on the same host can reach it. The token needs
 Contents: read and write on `REPO` to store screenshots under `screenshots/`; without it the issue is
 still filed and says why the screenshots are missing.
+Update the relay before releasing an app version that sends screenshots: a relay older than 0.1.19
+refuses a report with screenshots as too large.
 
 Releasing (maintainer, on the machine that holds the signing key):
 
