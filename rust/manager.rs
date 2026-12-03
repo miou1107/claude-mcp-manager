@@ -1,5 +1,6 @@
-// Manager mode: install self, start the local page (or reuse a running one), open the browser,
-// and exit once the page has been closed for a while.
+// Manager mode: install self, start the local page (or reuse a running one) and show it in the
+// program's own window. Without a window it opens the browser and exits once the page has been
+// closed for a while.
 use crate::platform::{install_dir, installed_executable};
 use crate::{install, server, util, version};
 use std::path::PathBuf;
@@ -86,9 +87,45 @@ fn open_installed(version: &str) -> bool {
     false
 }
 
+// Asks the running manager to bring its window to the front. False when it shows its page in the
+// browser (or is an older version without a window), so the caller opens the page there.
+fn focus_existing(port: u16, token: &str) -> bool {
+    let Ok(resp) = ureq::post(&format!("http://127.0.0.1:{port}/api/focus"))
+        .set("x-cmm-token", token)
+        .timeout(Duration::from_millis(1500))
+        .call()
+    else {
+        return false;
+    };
+    let body: serde_json::Value =
+        resp.into_string().ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    body.get("window").and_then(|x| x.as_bool()) == Some(true)
+}
+
+#[derive(PartialEq)]
+enum Show {
+    Window,
+    Browser,
+    Nothing,
+}
+
+// Tests and CI start the manager without anything to look at (CMM_NO_BROWSER) or with a stand-in
+// browser (CMM_TEST_BROWSER); everything else gets the window.
+fn how_to_show(no_browser: bool, test_browser: bool) -> Show {
+    if no_browser {
+        Show::Nothing
+    } else if test_browser {
+        Show::Browser
+    } else {
+        Show::Window
+    }
+}
+
 pub fn run_manager() {
     if let Some((port, token)) = existing() {
-        util::open_browser(&format!("http://127.0.0.1:{port}/?t={token}"));
+        if !focus_existing(port, &token) {
+            util::open_browser(&format!("http://127.0.0.1:{port}/?t={token}"));
+        }
         std::process::exit(0);
     }
 
@@ -113,7 +150,7 @@ pub fn run_manager() {
         _ => {}
     }
 
-    // Say what happens next before the browser opens. It waits for the person, so it comes before
+    // Say what happens next before the page opens. It waits for the person, so it comes before
     // the idle clock starts.
     if just_installed {
         crate::notice::install_complete();
@@ -145,7 +182,8 @@ pub fn run_manager() {
         format!("http://127.0.0.1:{port}/?t={token}")
     };
     util::log("manager", &format!("page at http://127.0.0.1:{port}/"));
-    if std::env::var("CMM_NO_BROWSER").is_err() {
+    let show = how_to_show(std::env::var("CMM_NO_BROWSER").is_ok(), std::env::var("CMM_TEST_BROWSER").is_ok());
+    if show == Show::Browser {
         util::open_browser(&url);
     }
 
@@ -180,6 +218,7 @@ pub fn run_manager() {
         });
     }
 
+    let ctx_update = update.clone();
     let ctx = server::Ctx {
         token,
         exe: installed_executable(),
@@ -190,25 +229,66 @@ pub fn run_manager() {
         checks: Arc::new(Mutex::new(std::collections::HashMap::new())),
     };
 
-    loop {
+    let serve = move || loop {
         match server.recv_timeout(Duration::from_secs(5)) {
             Ok(Some(req)) => server::handle(req, &ctx),
             Ok(None) => {
-                let now = now_ms();
-                let beat = last_beat.load(Ordering::SeqCst);
-                let idle = if beat > 0 {
-                    now - beat > IDLE_MS
-                } else {
-                    now - started > NO_PAGE_MS
-                };
                 // An update started from the page finishes even if the page was closed meanwhile.
                 let updating = ctx.update.lock().map(|st| st.updating).unwrap_or(false);
-                if idle && !updating {
+                // With a window, the window decides when the program ends; a page in the browser
+                // ends it by going quiet.
+                let done = if crate::window::is_open() {
+                    crate::window::closed()
+                } else {
+                    let now = now_ms();
+                    let beat = last_beat.load(Ordering::SeqCst);
+                    if beat > 0 {
+                        now - beat > IDLE_MS
+                    } else {
+                        now - started > NO_PAGE_MS
+                    }
+                };
+                if done && !updating {
                     let _ = std::fs::remove_file(session_file());
                     std::process::exit(0);
                 }
             }
             Err(_) => break,
         }
+    };
+
+    if show != Show::Window {
+        serve();
+        return;
+    }
+
+    // The window runs on the main thread (macOS requires it); the page's server runs beside it.
+    let update = ctx_update;
+    let server_thread = std::thread::spawn(serve);
+    let r = crate::window::run(&url, port, move || {
+        let updating = update.lock().map(|st| st.updating).unwrap_or(false);
+        if !updating {
+            let _ = std::fs::remove_file(session_file());
+        }
+        !updating
+    });
+    // Only reached when the window could not open: show the page in the browser instead.
+    if let Err(e) = r {
+        util::log("manager", &format!("no window ({e}); opening the browser"));
+    }
+    util::open_browser(&url);
+    let _ = server_thread.join();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{how_to_show, Show};
+
+    #[test]
+    fn tests_and_ci_never_get_a_window() {
+        assert!(how_to_show(true, false) == Show::Nothing);
+        assert!(how_to_show(true, true) == Show::Nothing);
+        assert!(how_to_show(false, true) == Show::Browser);
+        assert!(how_to_show(false, false) == Show::Window);
     }
 }

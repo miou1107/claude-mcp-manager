@@ -18,6 +18,7 @@ const IMAGE_REL_I386_DIR32NB: u16 = 7;
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=assets/icon.ico");
+    window_cfg();
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
@@ -34,6 +35,21 @@ fn main() {
     let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("icon-resource.o");
     fs::write(&out, obj).expect("write icon resource object");
     println!("cargo:rustc-link-arg-bins={}", out.display());
+}
+
+// `cmm_window`: this build shows the manager page in its own window. macOS always can. On Windows
+// the MSVC toolchain (used for releases and CI) links WebView2's loader into the program; the GNU
+// toolchain can only use it as a separate DLL, so those builds open the browser instead unless
+// CMM_GNU_WINDOW is set (for trying the window locally with WebView2Loader.dll next to the program).
+fn window_cfg() {
+    println!("cargo:rustc-check-cfg=cfg(cmm_window)");
+    println!("cargo:rerun-if-env-changed=CMM_GNU_WINDOW");
+    let os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    let window = os == "macos" || (os == "windows" && (target_env == "msvc" || env::var("CMM_GNU_WINDOW").is_ok()));
+    if window {
+        println!("cargo:rustc-cfg=cmm_window");
+    }
 }
 
 struct Image {

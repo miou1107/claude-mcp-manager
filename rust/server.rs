@@ -312,6 +312,8 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
 
     let resp = match (path.as_str(), &method) {
         ("/api/heartbeat", Method::Post) => json_resp(200, &json!({ "ok": true })),
+        // The program opened again: bring the window to the front instead of opening a browser tab.
+        ("/api/focus", Method::Post) => json_resp(200, &json!({ "window": crate::window::focus() })),
         ("/api/state", Method::Get) => json_resp(200, &build_state(&ctx.exe)),
         ("/api/entries", Method::Post) => match find_dir(&s(&parsed, "profile")) {
             Ok(dir) => {
