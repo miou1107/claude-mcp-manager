@@ -15,7 +15,7 @@ use std::io::{BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 enum Conn {
@@ -24,7 +24,27 @@ enum Conn {
     Down(String), // the reason, shown to the user through the status tool
 }
 
+// How long the bridge waits for a sign-in before it answers Claude anyway. Claude gives up on a
+// server that has not answered `initialize` after about a minute and starts it again a few minutes
+// later, which opened a new sign-in page every time (people saw the OPS sign-in page come back every
+// two minutes, and a page finished late reached a bridge that was already gone). Renewing a saved
+// sign-in takes a second or two, so that still finishes inside this time; a sign-in in the browser
+// carries on in the background and the server's tools appear once it is done.
+const SIGN_IN_GRACE: Duration = Duration::from_secs(15);
+
+const WAITING_FOR_SIGN_IN: &str =
+    "waiting for you to sign in on the page that opened in your browser; the server's tools appear once you do";
+
+enum Auth {
+    Token(String),
+    Failed,
+    Waiting, // the sign-in page is open; the background sign-in finishes the connection
+}
+
 struct Remote {
+    me: Weak<Remote>,
+    sign_in_grace: Duration,
+    signing_in: AtomicBool, // a sign-in started by this bridge is still open in the browser
     url: String,
     agent: ureq::Agent,
     oauth: OAuth,
@@ -47,6 +67,35 @@ struct Remote {
 }
 
 impl Remote {
+    fn new(url: &str, profile: Option<&str>, install_dir: &Path, out: Sender<String>) -> Arc<Remote> {
+        Self::with_oauth(url, OAuth::new(url, profile, install_dir), install_dir, out, SIGN_IN_GRACE)
+    }
+
+    fn with_oauth(url: &str, oauth: OAuth, install_dir: &Path, out: Sender<String>, sign_in_grace: Duration) -> Arc<Remote> {
+        let token = oauth.access_token();
+        Arc::new_cyclic(|me| Remote {
+            me: me.clone(),
+            sign_in_grace,
+            signing_in: AtomicBool::new(false),
+            url: url.to_string(),
+            agent: crate::util::http_agent(Duration::from_secs(20)),
+            oauth,
+            session_id: Mutex::new(None),
+            token: Mutex::new(token),
+            protocol: Mutex::new(None),
+            out,
+            state: Mutex::new(Conn::Pending),
+            init_request: Mutex::new(None),
+            initialized: Mutex::new(None),
+            update_checked: AtomicBool::new(false),
+            install_dir: install_dir.to_path_buf(),
+            local_files: Mutex::new(HashMap::new()),
+            tool_lists: Mutex::new(HashMap::new()),
+            home: crate::platform::home(),
+            roots: localfile::roots(&crate::platform::home()),
+        })
+    }
+
     fn send(&self, v: Value) {
         let _ = self.out.send(v.to_string());
     }
@@ -155,8 +204,8 @@ impl Remote {
             Err(ureq::Error::Status(401, resp)) => {
                 let rm = www_authenticate_resource(&resp);
                 let rejected = self.token.lock().unwrap().clone();
-                match self.oauth.authorize(rm.as_deref(), rejected.as_deref()) {
-                    Some(tok) => {
+                match self.authorize_briefly(rm, rejected, Some(init_body)) {
+                    Auth::Token(tok) => {
                         *self.token.lock().unwrap() = Some(tok);
                         match self.post(init_body) {
                             Ok(resp) => {
@@ -166,13 +215,83 @@ impl Remote {
                             Err(e) => Err(reason(&e)),
                         }
                     }
-                    None => Err(
+                    Auth::Waiting => Err(WAITING_FOR_SIGN_IN.into()),
+                    Auth::Failed => Err(
                         "this server needs you to sign in; if a sign-in page opened and failed, the server may not allow this app's redirect address"
                             .into(),
                     ),
                 }
             }
             Err(e) => Err(reason(&e)),
+        }
+    }
+
+    // Signs in, but gives up waiting after `sign_in_grace` so Claude gets its answer in time. When the
+    // sign-in page is still open then, a background thread keeps waiting for it; with `init` (the
+    // connection is not up yet) it then connects and tells Claude the tools changed.
+    fn authorize_briefly(&self, rm: Option<String>, rejected: Option<String>, init: Option<&str>) -> Auth {
+        if self.signing_in.load(Ordering::SeqCst) {
+            return Auth::Waiting;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let oauth = self.oauth.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(oauth.authorize(rm.as_deref(), rejected.as_deref()));
+        });
+        match rx.recv_timeout(self.sign_in_grace) {
+            Ok(Some(tok)) => Auth::Token(tok),
+            Ok(None) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Auth::Failed,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                log("bridge", "answered Claude while the sign-in page is open; the tools appear once you sign in");
+                self.signing_in.store(true, Ordering::SeqCst);
+                let me = self.me.clone();
+                let init = init.map(String::from);
+                std::thread::spawn(move || {
+                    let result = rx.recv().ok().flatten();
+                    if let Some(remote) = me.upgrade() {
+                        remote.finish_sign_in(result, init);
+                    }
+                });
+                Auth::Waiting
+            }
+        }
+    }
+
+    // The end of a sign-in that outlasted `sign_in_grace`.
+    fn finish_sign_in(&self, token: Option<String>, init: Option<String>) {
+        self.signing_in.store(false, Ordering::SeqCst);
+        let Some(tok) = token else {
+            let r = "the sign-in was not completed; call this tool to open the sign-in page again".to_string();
+            log("bridge", &r);
+            if !matches!(*self.state.lock().unwrap(), Conn::Live) {
+                *self.state.lock().unwrap() = Conn::Down(r);
+            }
+            return;
+        };
+        *self.token.lock().unwrap() = Some(tok);
+        let Some(init) = init else { return };
+        // Claude must have its answer to `initialize` first (see first_message).
+        while matches!(*self.state.lock().unwrap(), Conn::Pending) {
+            crate::util::sleep_ms(50);
+        }
+        if matches!(*self.state.lock().unwrap(), Conn::Live) {
+            return;
+        }
+        match self.post(&init) {
+            Ok(resp) => {
+                self.consume(resp, false);
+                if let Some(note) = self.initialized.lock().unwrap().clone() {
+                    let _ = self.post(&note.to_string());
+                }
+                self.mark_connected();
+                log("bridge", "connected after sign-in");
+                self.send(json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" }));
+            }
+            Err(e) => {
+                let r = reason(&e);
+                log("bridge", &format!("cannot connect after sign-in: {r}"));
+                *self.state.lock().unwrap() = Conn::Down(r);
+            }
         }
     }
 
@@ -242,7 +361,12 @@ impl Remote {
                         self.send(json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" }));
                     }
                     Err(new_reason) => {
-                        *self.state.lock().unwrap() = Conn::Down(new_reason.clone());
+                        // A background sign-in may have connected in the meantime; keep that.
+                        let mut state = self.state.lock().unwrap();
+                        if !matches!(*state, Conn::Live) {
+                            *state = Conn::Down(new_reason.clone());
+                        }
+                        drop(state);
                         self.send(json!({
                             "jsonrpc": "2.0", "id": id,
                             "result": { "isError": true, "content": [ { "type": "text", "text": format!("Still not connected: {new_reason}") } ] }
@@ -353,9 +477,11 @@ impl Remote {
             Ok(()) => self.mark_connected(),
             Err(r) => {
                 log("bridge", &format!("cannot connect: {r}"));
-                *self.state.lock().unwrap() = Conn::Down(r.clone());
-                // Keep Claude's session alive by answering this first message locally.
-                self.handle_down(msg, r);
+                // Keep Claude's session alive by answering this first message locally. The answer goes
+                // out before the state leaves Pending, so a background sign-in (which waits for that)
+                // can never tell Claude the tools changed before Claude has its initialize answer.
+                self.handle_down(msg, r.clone());
+                *self.state.lock().unwrap() = Conn::Down(r);
             }
         }
     }
@@ -405,15 +531,19 @@ impl Remote {
             Err(ureq::Error::Status(401, resp)) => {
                 let rm = www_authenticate_resource(&resp);
                 let rejected = self.token.lock().unwrap().clone();
-                match self.oauth.authorize(rm.as_deref(), rejected.as_deref()) {
-                    Some(tok) => {
+                match self.authorize_briefly(rm, rejected, None) {
+                    Auth::Token(tok) => {
                         *self.token.lock().unwrap() = Some(tok);
                         match self.post(&msg.to_string()) {
                             Ok(resp) => self.consume(resp, true),
                             Err(e) => self.reply_error(msg, &format!("Sign-in to {} failed: {}", host(&self.url), reason(&e))),
                         }
                     }
-                    None => self.reply_error(msg, &format!("Sign-in to {} was not completed", host(&self.url))),
+                    Auth::Waiting => self.reply_error(
+                        msg,
+                        &format!("Sign in to {} on the page that opened in your browser, then try again", host(&self.url)),
+                    ),
+                    Auth::Failed => self.reply_error(msg, &format!("Sign-in to {} was not completed", host(&self.url))),
                 }
             }
             Err(e) => self.reply_error(msg, &format!("{}: {}", host(&self.url), reason(&e))),
@@ -539,6 +669,114 @@ fn resource_from_header(h: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    // A server that needs sign-in, plus its sign-in server: renewing the saved sign-in takes
+    // `renew_ms`, so the test can make it outlast the bridge's grace time. MCP requests with the
+    // renewed token are answered; every other one gets 401.
+    fn slow_sign_in_server(renew_ms: u64) -> String {
+        let fake = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let origin = format!("http://127.0.0.1:{}", fake.server_addr().to_ip().unwrap().port());
+        let base = origin.clone();
+        std::thread::spawn(move || {
+            for mut req in fake.incoming_requests() {
+                let url = req.url().to_string();
+                let authorized = req
+                    .headers()
+                    .iter()
+                    .any(|h| h.field.equiv("authorization") && h.value.as_str() == "Bearer fresh-access");
+                let mut body = String::new();
+                let _ = req.as_reader().read_to_string(&mut body);
+                let json_header = tiny_http::Header::from_bytes("content-type", "application/json").unwrap();
+                let resp = if url == "/.well-known/oauth-authorization-server" {
+                    let meta = json!({
+                        "issuer": base,
+                        "authorization_endpoint": format!("{base}/authorize"),
+                        "token_endpoint": format!("{base}/token"),
+                    });
+                    tiny_http::Response::from_string(meta.to_string()).with_header(json_header)
+                } else if url == "/token" {
+                    std::thread::sleep(Duration::from_millis(renew_ms));
+                    let t = json!({ "access_token": "fresh-access", "token_type": "Bearer" });
+                    tiny_http::Response::from_string(t.to_string()).with_header(json_header)
+                } else if url == "/mcp" && authorized {
+                    let msg: Value = serde_json::from_str(&body).unwrap_or(json!({}));
+                    match msg.get("id") {
+                        None => tiny_http::Response::from_string("").with_status_code(202),
+                        Some(id) => {
+                            let result = if msg["method"] == "initialize" {
+                                json!({ "protocolVersion": "2025-06-18", "capabilities": { "tools": {} }, "serverInfo": { "name": "fake" } })
+                            } else {
+                                json!({ "tools": [ { "name": "real_tool", "inputSchema": { "type": "object" } } ] })
+                            };
+                            let reply = json!({ "jsonrpc": "2.0", "id": id, "result": result });
+                            tiny_http::Response::from_string(reply.to_string()).with_header(json_header)
+                        }
+                    }
+                } else if url == "/mcp" {
+                    tiny_http::Response::from_string("").with_status_code(401)
+                } else {
+                    tiny_http::Response::from_string("").with_status_code(404)
+                };
+                let _ = req.respond(resp);
+            }
+        });
+        origin
+    }
+
+    fn test_remote(server: &str, grace: Duration) -> (Arc<Remote>, std::sync::mpsc::Receiver<String>, PathBuf) {
+        std::env::set_var("CMM_NO_UPDATE", "1");
+        let dir = std::env::temp_dir().join(format!("cmm-bridge-{}-{}", std::process::id(), grace.as_millis()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (tx, rx) = std::sync::mpsc::channel();
+        let url = format!("{server}/mcp");
+        let mut oauth = OAuth::new(&url, None, &dir);
+        oauth.set_wait_for_tests(Duration::from_secs(5));
+        oauth.save_for_tests(json!({
+            "client": { "client_id": "client-1", "token_endpoint_auth_method": "none" },
+            "tokens": { "access_token": "expired-access", "refresh_token": "refresh-1" },
+        }));
+        let remote = Remote::with_oauth(&url, oauth, &dir, tx, grace);
+        (remote, rx, dir)
+    }
+
+    fn initialize() -> Value {
+        json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": { "protocolVersion": "2025-06-18" } })
+    }
+
+    #[test]
+    fn claude_gets_its_answer_while_the_sign_in_is_still_open() {
+        // Claude gives up on a server that does not answer initialize within about a minute and
+        // starts it again later, opening one more sign-in page each time. The bridge must answer in
+        // time, then bring the tools in once the sign-in finishes.
+        let server = slow_sign_in_server(1500);
+        let (remote, rx, dir) = test_remote(&server, Duration::from_millis(300));
+
+        let started = std::time::Instant::now();
+        remote.forward(&initialize());
+        assert!(started.elapsed() < Duration::from_millis(1200), "took {:?}", started.elapsed());
+        let first: Value = serde_json::from_str(&rx.recv_timeout(Duration::from_secs(1)).unwrap()).unwrap();
+        assert_eq!(first["id"], 0);
+        assert!(first["result"]["serverInfo"]["name"].as_str().unwrap().contains("not connected"));
+        remote.forward(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+
+        // The sign-in finishes in the background: Claude is told to list the tools again.
+        let note: Value = serde_json::from_str(&rx.recv_timeout(Duration::from_secs(5)).unwrap()).unwrap();
+        assert_eq!(note["method"], "notifications/tools/list_changed");
+        remote.forward(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }));
+        let list: Value = serde_json::from_str(&rx.recv_timeout(Duration::from_secs(2)).unwrap()).unwrap();
+        assert_eq!(list["result"]["tools"][0]["name"], "real_tool");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_quick_renewal_still_connects_on_the_first_answer() {
+        let server = slow_sign_in_server(0);
+        let (remote, rx, dir) = test_remote(&server, Duration::from_secs(5));
+        remote.forward(&initialize());
+        let first: Value = serde_json::from_str(&rx.recv_timeout(Duration::from_secs(1)).unwrap()).unwrap();
+        assert_eq!(first["result"]["serverInfo"]["name"], "fake");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn transport_reasons_are_human() {
         assert_eq!(transport_reason("Dns Failed: resolve dns name"), "the server address could not be found");
@@ -578,27 +816,7 @@ pub fn run_bridge(url: &str, profile: Option<&str>, install_dir: &Path) {
         }
     });
 
-    let oauth = OAuth::new(target.as_str(), profile, install_dir);
-    let token = oauth.access_token();
-    let remote = Remote {
-        url: target.to_string(),
-        agent: crate::util::http_agent(Duration::from_secs(20)),
-        oauth,
-        session_id: Mutex::new(None),
-        token: Mutex::new(token),
-        protocol: Mutex::new(None),
-        out: tx,
-        state: Mutex::new(Conn::Pending),
-        init_request: Mutex::new(None),
-        initialized: Mutex::new(None),
-        update_checked: AtomicBool::new(false),
-        install_dir: install_dir.to_path_buf(),
-        local_files: Mutex::new(HashMap::new()),
-        tool_lists: Mutex::new(HashMap::new()),
-        home: crate::platform::home(),
-        roots: localfile::roots(&crate::platform::home()),
-    };
-
+    let remote = Remote::new(target.as_str(), profile, install_dir, tx);
     log("bridge", &format!("started for {}", host(url)));
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {

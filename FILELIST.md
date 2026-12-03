@@ -58,11 +58,11 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/leveldb.rs` | Read-only LevelDB reader (log and snappy-compressed table files) |
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; backups |
 | `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows; hides helper windows on Windows |
-| `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE) |
+| `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE); answers Claude while a browser sign-in is still open and brings the tools in when it finishes |
 | `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) |
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
 | `rust/oauth.rs` | OAuth client: discovery, dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server; refresh-token renewal |
-| `rust/claude_app.rs` | Quit and reopen Claude Desktop; after an update the newer installed copy does the restart; Windows test that "no Claude running" counts as closed |
+| `rust/claude_app.rs` | Quit and reopen Claude Desktop; after an update the newer installed copy does the restart; Windows test that "no Claude running" counts as closed; on Windows only this sign-in session's Claude is closed, and the log says what kept a restart from closing |
 | `rust/install.rs` | Copy the program into the install folder; Windows swap; once per version, repairs the Start menu shortcut icon only when it is wrong |
 | `rust/updater.rs` | GitHub Releases check (at most hourly per computer), Ed25519 signature and checksum verification, in-place swap |
 | `rust/selfcheck.rs` | After-install checks: installed, config found, each server reachable or needs sign-in |

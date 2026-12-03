@@ -23,6 +23,7 @@ fn rand_hex(n: usize) -> String {
     v.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+#[derive(Clone)]
 pub struct OAuth {
     file: PathBuf,
     port: u16,
@@ -89,6 +90,17 @@ impl OAuth {
         }
         let _ = std::fs::create_dir_all(self.file.parent().unwrap());
         let _ = write_private(&self.file, &data.to_string());
+    }
+
+    // Lets tests in other modules shorten the sign-in wait and seed the saved sign-in.
+    #[cfg(test)]
+    pub(crate) fn set_wait_for_tests(&mut self, wait: Duration) {
+        self.wait = wait;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn save_for_tests(&self, patch: Value) {
+        self.write(patch);
     }
 
     pub fn access_token(&self) -> Option<String> {

@@ -46,7 +46,8 @@ The program then installs itself into a fixed folder in your user account:
 3. Click **Restart Claude** in the banner. Claude asks before closing; conversations in progress
    are interrupted. The page closes Claude and opens it again; if Claude does not close or does not
    reopen, the banner says to open Claude yourself.
-4. If the server needs a sign-in, Claude's first use of it opens the browser to sign in once.
+4. If the server needs a sign-in, Claude's first use of it opens the browser to sign in once. Claude
+   lists the server right away; its tools appear as soon as the sign-in is done.
 
 Opening the program again while its window is open brings that window to the front. Closing the
 window ends the program (an update in progress finishes first). Documentation links and sign-in pages
