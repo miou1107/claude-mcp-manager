@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-03
+
 - **The page says when the manager itself was updated**: after an update, the open manager kept running the old version, and the page only offered to restart Claude, so it was not clear the manager needed reopening. Now the page says **MCP Manager updated to v…** with a **Reopen** button; pressing it closes the manager and opens the newly installed version on the same address. The page also shows this when Claude's background update installed a newer copy while the page was open (it looks once a minute).
 
 ## [1.0.1] - 2026-12-03
