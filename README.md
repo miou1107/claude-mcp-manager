@@ -73,7 +73,8 @@ program stops on its own a few minutes later.
   is never sent anywhere.
 - **Installed MCP servers**: each server shows whether it works, its sign-in (**Sign in**, **Signing in**,
   **Signed in**), its Key (**Enter Key**, **Key invalid**), or a problem
-  (the page runs a self-check when it opens; **Self-check** runs it again). URL entries can be edited;
+  (the page runs a self-check when it opens and shows **Checking** until it answers, on the
+  marketplace too; **Self-check** runs it again). URL entries can be edited;
   other entries (local programs) can only be removed, and their commands are never shown.
 - **Built-in Claude extensions**: read-only list of installed desktop extensions.
 - **Recommended**: the list is a JSON file kept outside this repository, so its owner can add or remove
