@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-03
+
 - **Restart Claude works right after an update**: the page installs a new version on disk but keeps running the version it started with, so pressing **Restart Claude** right after **Update** still ran the old restart code, and on Windows the banner again said to open Claude yourself. When the installed copy is newer than the running page, that newer copy now does the restart.
 - **No blank icon under "Recently added"**: from 0.1.14 every update re-saved the Start menu shortcut, so Windows listed Claude MCP Manager under "Recently added" with the icon it read at that moment, which came out blank (All apps showed the right icon). The shortcut is now saved only when its icon is wrong. An existing blank entry can be removed from the Start menu by right-clicking it; it also drops off by itself.
 
