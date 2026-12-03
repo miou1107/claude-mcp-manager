@@ -879,6 +879,29 @@ select:focus-visible {
   color: var(--danger-fg);
 }
 
+/* A tag that does something when clicked: sign in, or enter the Key. */
+button.pill {
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.pill:hover { filter: brightness(0.96); }
+button.pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.key-signup {
+  align-self: flex-start;
+  font-size: 13px;
+  color: var(--accent);
+}
+.key-status {
+  font-size: 13px;
+  color: var(--fg-muted);
+  min-height: 0;
+}
+
 .pill-muted {
   background: var(--tag-bg);
   color: var(--tag-fg);
@@ -1691,6 +1714,33 @@ select:focus-visible {
   </div>
 </div>
 
+<div id="keyDialogBackdrop" class="modal-backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="keyDialogTitle">
+    <div class="modal-head">
+      <h2 id="keyDialogTitle" class="modal-title"></h2>
+      <button type="button" class="icon-close" data-close-modal data-i18n-aria="close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="15" height="15" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8"/>
+        </svg>
+      </button>
+    </div>
+
+    <form id="keyForm" class="form-grid" novalidate>
+      <div class="form-field">
+        <input id="keyInput" class="text-input mono" type="password" data-i18n-ph="keyPh" autocomplete="off" spellcheck="false" aria-labelledby="keyDialogTitle" aria-describedby="keyError">
+        <a id="keySignupLink" class="key-signup" target="_blank" rel="noopener" data-i18n="keySignup" hidden></a>
+        <div id="keyStatus" class="key-status" aria-live="polite"></div>
+        <div id="keyError" class="field-error" aria-live="polite"></div>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close-modal data-i18n="cancel"></button>
+        <button type="submit" class="btn btn-primary" id="keySubmitBtn" data-i18n="confirm"></button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="restartDialogBackdrop" class="modal-backdrop" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="restartDialogTitle">
     <div class="modal-head">
@@ -1821,6 +1871,19 @@ const STR = {
     problem: "Problem",
     ok: "OK",
     signInHint: "Sign in through the browser on first use",
+    signInNow: "Sign in",
+    signingIn: "Signing in",
+    signedIn: "Signed in",
+    enterKey: "Enter Key",
+    keyInvalid: "Key invalid",
+    keyTitle: (n) => "Enter the Key for " + n,
+    keyPh: "Paste the API Key",
+    keySignup: "Get an API Key ↗",
+    keyChecking: "Checking…",
+    keyBad: "Key invalid. Check it and paste it again.",
+    confirm: "OK",
+    installedSignIn: (n) => "Installed " + n + ". Finish signing in in the browser.",
+    nKey: (n) => n + " Enter Key",
     problemHint: "Connection problem. Check the settings.",
     checking: "Checking",
     selfChecking: "Self-check running",
@@ -1910,6 +1973,19 @@ const STR = {
     problem: "有問題",
     ok: "正常",
     signInHint: "首次使用需瀏覽器登入",
+    signInNow: "請先登入",
+    signingIn: "登入中",
+    signedIn: "登入成功",
+    enterKey: "請填 Key",
+    keyInvalid: "Key 無效",
+    keyTitle: (n) => "填入 " + n + " 的 Key",
+    keyPh: "請貼上 API Key",
+    keySignup: "申請 API Key ↗",
+    keyChecking: "驗證中…",
+    keyBad: "Key 無效，請確認後重新貼上",
+    confirm: "確定",
+    installedSignIn: (n) => "已安裝 " + n + "，請在瀏覽器完成登入",
+    nKey: (n) => n + " 請填 Key",
     problemHint: "連線異常，請檢查設定",
     checking: "檢查中",
     selfChecking: "自檢中",
@@ -2001,6 +2077,8 @@ const state = {
   profile: null,
   company: [],
   installing: new Set(),
+  watchingSignIn: new Set(), // profiles whose sign-in the page is waiting on
+  keyEntry: null,            // the entry the Key dialog is for
   checks: {},          // profile -> { running, done, byName: { name: "ok" | "needs_signin" | "error" } }
   modal: null,         // "add" | "edit" | "restart" | "remove"
   editing: null,       // name of the entry being edited
@@ -2078,17 +2156,46 @@ function renderNav() {
   const statuses = current().entries.map(statusOf).filter(Boolean);
   const dot = $("navStatusDot");
   dot.hidden = statuses.length === 0;
-  dot.className = "status-dot " + (statuses.includes("error") ? "danger" : statuses.includes("needs_signin") ? "warn" : "ok");
+  const has = (list) => statuses.some((s) => list.includes(s));
+  dot.className = "status-dot " + (has(PROBLEM) ? "danger" : has(ATTENTION) ? "warn" : "ok");
 }
+
+// Statuses that need the person to do something, and statuses that mean something is wrong.
+const ATTENTION = ["needs_signin", "needs_key"];
+const PROBLEM = ["error", "key_invalid"];
+const pillClass = (status) => (ATTENTION.includes(status) ? "warn" : PROBLEM.includes(status) ? "danger" : "ok");
 
 function pill(status, label) {
   const p = document.createElement("span");
-  const cls = status === "needs_signin" ? "warn" : status === "error" ? "danger" : "ok";
+  const cls = pillClass(status);
   p.className = "pill pill-" + cls;
   const d = document.createElement("span"); d.className = "status-dot " + cls; d.setAttribute("aria-hidden", "true");
   p.append(d, document.createTextNode(label || (status === "needs_signin" ? T("needsSignIn") : status === "error" ? T("problem") : T("ok"))));
   return p;
 }
+function actionPill(status, label, onClick) {
+  const b = document.createElement("button"); b.type = "button";
+  const cls = pillClass(status);
+  b.className = "pill pill-" + cls;
+  const d = document.createElement("span"); d.className = "status-dot " + cls; d.setAttribute("aria-hidden", "true");
+  b.append(d, document.createTextNode(label));
+  b.addEventListener("click", (ev) => { ev.stopPropagation(); onClick(ev.currentTarget); });
+  return b;
+}
+function isSigningIn(entry) { return (check().signingIn || []).includes(entry.name); }
+// The tag a server shows: sign in, signing in, signed in, enter the Key, or a problem. A server that
+// works and needs neither shows none.
+function statusTag(entry, status) {
+  if (!entry || entry.type !== "url") return null;
+  if (isSigningIn(entry)) return spinnerPill(T("signingIn"));
+  if (status === "needs_signin") return actionPill(status, T("signInNow"), () => signIn(entry));
+  if (status === "signed_in") return pill(status, T("signedIn"));
+  if (status === "needs_key") return actionPill(status, T("enterKey"), (b) => openKeyDialog(entry, b));
+  if (status === "key_invalid") return actionPill(status, T("keyInvalid"), (b) => openKeyDialog(entry, b));
+  if (status === "error") { const p = pill(status); p.title = T("problemHint"); return p; }
+  return null;
+}
+const needsAttention = (status) => ATTENTION.includes(status) || PROBLEM.includes(status);
 function spinnerPill(text) {
   const p = document.createElement("span"); p.className = "pill pill-muted";
   p.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
@@ -2145,14 +2252,13 @@ function renderExplore() {
     const existing = entryFor(item);
     const status = existing ? statusOf(existing) : null;
     const tile = document.createElement("article"); tile.className = "co-tile";
-    if (existing) tile.classList.add(status === "needs_signin" || status === "error" ? "needs-attention" : "is-installed");
+    if (existing) tile.classList.add(needsAttention(status) ? "needs-attention" : "is-installed");
     const mark = document.createElement("div"); mark.className = "tool-mark"; mark.setAttribute("aria-hidden", "true"); mark.innerHTML = iconFor(item);
     const row = document.createElement("div"); row.className = "co-title-row";
     const nm = document.createElement("span"); nm.className = "tool-name"; nm.textContent = item.name; nm.title = item.name;
     row.appendChild(nm);
-    if (status === "needs_signin" || status === "error") {
-      const p = pill(status); p.title = status === "needs_signin" ? T("signInHint") : T("problemHint"); row.appendChild(p);
-    }
+    const tag = statusTag(existing, status);
+    if (tag) row.appendChild(tag);
     const dsc = document.createElement("p"); dsc.className = "tool-desc"; dsc.textContent = desc(item); dsc.title = desc(item);
     const act = document.createElement("div"); act.className = "tile-action";
     if (item.docs) act.appendChild(docsLink(item));
@@ -2173,7 +2279,8 @@ function renderExplore() {
     const dsc = document.createElement("p"); dsc.className = "tool-desc"; dsc.textContent = desc(item);
     const act = document.createElement("div"); act.className = "pub-action";
     if (item.docs) act.appendChild(docsLink(item));
-    if (status === "needs_signin" || status === "error") act.appendChild(pill(status));
+    const tag = statusTag(existing, status);
+    if (tag) act.appendChild(tag);
     act.appendChild(installControl(item, false));
     li.append(mark, ident, dsc, act);
     list.appendChild(li);
@@ -2190,9 +2297,12 @@ function renderInstalled() {
     const st = entries.map(statusOf).filter(Boolean);
     const count = (s) => st.filter((x) => x === s).length;
     const add = (cls, text) => { const p = document.createElement("span"); p.className = "pill pill-" + cls; p.textContent = text; sum.appendChild(p); };
-    if (count("ok")) add("ok", T("nOk", count("ok")));
+    const good = count("ok") + count("signed_in");
+    const problems = count("error") + count("key_invalid");
+    if (good) add("ok", T("nOk", good));
     if (count("needs_signin")) add("warn", T("nSignIn", count("needs_signin")));
-    if (count("error")) add("danger", T("nProblem", count("error")));
+    if (count("needs_key")) add("warn", T("nKey", count("needs_key")));
+    if (problems) add("danger", T("nProblem", problems));
     if (!entries.length) add("muted", T("zeroItems"));
     else if (c.done) { const h = document.createElement("span"); h.className = "inline-hint"; h.textContent = T("checkDone"); sum.appendChild(h); }
   }
@@ -2223,12 +2333,12 @@ function renderInstalled() {
 
     const cell = document.createElement("div"); cell.className = "inst-status-cell";
     const status = statusOf(e);
-    if (isUrl && c.running) cell.appendChild(spinnerPill(T("checking")));
-    else if (status) {
-      cell.appendChild(pill(status));
-      if (status !== "ok") {
+    if (isUrl && c.running && !isSigningIn(e)) cell.appendChild(spinnerPill(T("checking")));
+    else if (status || isSigningIn(e)) {
+      cell.appendChild(statusTag(e, status) || pill(status));
+      if (status === "error") {
         const h = document.createElement("span"); h.className = "inline-hint";
-        h.textContent = status === "needs_signin" ? T("signInHint") : T("problemHint");
+        h.textContent = T("problemHint");
         cell.appendChild(h);
       }
     }
@@ -2279,7 +2389,8 @@ async function load() {
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function runSelfCheck(p = state.profile) {
   if (!p || (state.checks[p] && state.checks[p].running)) return;
-  state.checks[p] = { running: true, done: false, byName: (state.checks[p] || {}).byName || {} };
+  const before = state.checks[p] || {};
+  state.checks[p] = { running: true, done: false, byName: before.byName || {}, signingIn: before.signingIn || [] };
   renderAll();
   const q = "/api/selfcheck?profile=" + encodeURIComponent(p);
   try {
@@ -2292,9 +2403,9 @@ async function runSelfCheck(p = state.profile) {
     list.forEach((c) => { byName[c.name] = broken ? "error" : c.state || (c.ok ? "ok" : "error"); });
     const prof = state.profiles.find((x) => x.name === p) || { entries: [] };
     if (broken) prof.entries.forEach((e) => { if (e.type === "url") byName[e.name] = "error"; });
-    state.checks[p] = { running: false, done: true, byName };
+    state.checks[p] = { running: false, done: true, byName, signingIn: d.signingIn || [] };
   } catch {
-    state.checks[p] = { running: false, done: false, byName: {} };
+    state.checks[p] = { running: false, done: false, byName: {}, signingIn: [] };
   }
   renderAll();
 }
@@ -2310,14 +2421,21 @@ async function install(item) {
     for (let i = 1; i <= 5 && !r; i++) {
       const name = i === 1 ? item.name : item.name + "-" + i;
       try {
-        r = await api("POST", "/api/entries", { profile: p, name, url: item.url });
+        const key = item.apiKey ? item.apiKey.place : undefined;
+        r = await api("POST", "/api/entries", { profile: p, name, url: item.url, key });
       } catch (err) {
         if (err.code !== "duplicate_name" || i === 5) throw err;
       }
     }
-    if (state.profile === p) setBanner("pending", T("installedN", r.name || item.name), T("applyHint"));
+    const name = r.name || item.name;
+    // A server that needs a sign-in opens its sign-in page once, right after it is installed. Later
+    // sign-ins happen only when the person clicks the tag, or agrees when Claude asks.
+    const title = item.needsSignIn ? T("installedSignIn", name) : T("installedN", name);
+    if (state.profile === p) setBanner("pending", title, T("applyHint"));
     await load();
-    runSelfCheck(p);
+    const added = item.needsSignIn && current().entries.find((x) => x.name === name);
+    if (added && state.profile === p) signIn(added);
+    else runSelfCheck(p);
   } catch (err) {
     if (state.profile === p) showError(err);
   } finally {
@@ -2325,6 +2443,80 @@ async function install(item) {
     renderExplore();
   }
 }
+
+// Opens the sign-in page for one server, then waits for it to finish and checks the server again.
+async function signIn(entry) {
+  const p = state.profile;
+  const c = state.checks[p] || (state.checks[p] = { running: false, done: false, byName: {} });
+  c.signingIn = [...new Set([...(c.signingIn || []), entry.name])];
+  renderAll();
+  try {
+    await api("POST", "/api/signin", { profile: p, name: entry.name });
+  } catch (err) {
+    c.signingIn = (c.signingIn || []).filter((n) => n !== entry.name);
+    renderAll();
+    showError(err);
+    return;
+  }
+  watchSignIn(p);
+}
+async function watchSignIn(p) {
+  if (state.watchingSignIn.has(p)) return;
+  state.watchingSignIn.add(p);
+  try {
+    const q = "/api/selfcheck?profile=" + encodeURIComponent(p);
+    for (;;) {
+      await sleep(2000);
+      const d = await api("GET", q);
+      if (state.checks[p]) state.checks[p].signingIn = d.signingIn || [];
+      if (!(d.signingIn || []).length) break;
+    }
+  } catch { /* the check below shows where things stand */ }
+  state.watchingSignIn.delete(p);
+  runSelfCheck(p);
+}
+
+function openKeyDialog(entry, trigger) {
+  state.modal = "key";
+  state.keyEntry = entry.name;
+  state.lastTrigger = trigger || document.activeElement;
+  $("keyDialogTitle").textContent = T("keyTitle", entry.name);
+  $("keyInput").value = "";
+  $("keyInput").removeAttribute("aria-invalid");
+  $("keyStatus").textContent = "";
+  $("keyError").textContent = "";
+  const cat = catalogFor(entry);
+  const signup = cat && cat.item.apiKey && cat.item.apiKey.signup;
+  $("keySignupLink").hidden = !signup;
+  if (signup) $("keySignupLink").href = signup;
+  $("keySubmitBtn").disabled = false;
+  $("keyDialogBackdrop").hidden = false;
+  $("keyInput").focus();
+}
+$("keyForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const key = $("keyInput").value.trim();
+  const fail = (msg) => {
+    $("keyStatus").textContent = "";
+    $("keyError").textContent = msg;
+    $("keyInput").setAttribute("aria-invalid", "true");
+    $("keySubmitBtn").disabled = false;
+  };
+  if (!key) { fail(T("keyBad")); return; }
+  $("keySubmitBtn").disabled = true;
+  $("keyError").textContent = "";
+  $("keyInput").removeAttribute("aria-invalid");
+  $("keyStatus").textContent = T("keyChecking");
+  const p = state.profile;
+  try {
+    await api("POST", "/api/key", { profile: p, name: state.keyEntry, key });
+    $("keyInput").value = "";
+    closeModals();
+    runSelfCheck(p);
+  } catch (err) {
+    fail(err.code === "key_invalid" ? T("keyBad") : T("errorGeneric"));
+  }
+});
 
 function clearFormErrors() {
   ["mcpNameError", "mcpUrlError"].forEach((id) => { $(id).textContent = ""; });
@@ -2344,9 +2536,10 @@ function openForm(mode, entry, trigger) {
 }
 function closeModals() {
   if (!state.modal) return;
-  ["mcpDialogBackdrop", "restartDialogBackdrop", "removeDialogBackdrop", "welcomeDialogBackdrop", "reportDialogBackdrop"].forEach((id) => { $(id).hidden = true; });
+  ["mcpDialogBackdrop", "keyDialogBackdrop", "restartDialogBackdrop", "removeDialogBackdrop", "welcomeDialogBackdrop", "reportDialogBackdrop"].forEach((id) => { $(id).hidden = true; });
   state.modal = null;
   state.editing = null;
+  state.keyEntry = null;
   if (state.lastTrigger && typeof state.lastTrigger.focus === "function") state.lastTrigger.focus();
   state.lastTrigger = null;
 }
@@ -2446,7 +2639,7 @@ $("searchClearBtn").addEventListener("click", () => {
 $("viewCheckBtn").addEventListener("click", runSelfCheck);
 ["listCustomBtn", "emptyCustomBtn"].forEach((id) => $(id).addEventListener("click", (e) => openForm("add", null, e.currentTarget)));
 document.querySelectorAll("[data-close-modal]").forEach((b) => b.addEventListener("click", closeModals));
-["mcpDialogBackdrop", "restartDialogBackdrop", "removeDialogBackdrop", "welcomeDialogBackdrop", "reportDialogBackdrop"].forEach((id) => {
+["mcpDialogBackdrop", "keyDialogBackdrop", "restartDialogBackdrop", "removeDialogBackdrop", "welcomeDialogBackdrop", "reportDialogBackdrop"].forEach((id) => {
   $(id).addEventListener("click", (e) => { if (e.target === $(id)) closeModals(); });
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.modal) { e.preventDefault(); closeModals(); } });

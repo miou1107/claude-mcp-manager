@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Key 服務安裝原型</title>
+<style>
+:root {
+  --bg: #f4f5f7; --surface: #fff; --fg: #11161d; --fg2: #465160; --muted: #687485;
+  --border: #dfe3ea; --accent: #0c6b63; --accent-hover: #09564f;
+  --ok-bg: #e7f6ee; --ok-fg: #136841; --ok-dot: #198754;
+  --warn-bg: #fef4e2; --warn-fg: #915206; --warn-dot: #d97706;
+  --danger-bg: #fdecec; --danger-fg: #b42323; --danger-dot: #dc2626;
+  --tag-bg: #edf0f4; --tag-fg: #465160;
+  --asis-bg: #f6f2f2; --asis-border: #c98b8b; --asis-fg: #8a3b3b;
+  --tobe-bg: #eef7f4; --tobe-border: #3f9a83; --tobe-fg: #0a5952;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+body { margin: 0; background: var(--bg); color: var(--fg); }
+main { max-width: 920px; margin: 0 auto; padding: 32px 20px 60px; }
+h1 { font-size: 22px; margin: 0 0 28px; }
+h2 { font-size: 17px; margin: 36px 0 12px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+.frame { border-radius: 10px; padding: 14px 14px 16px; }
+.frame.asis { background: var(--asis-bg); border: 2px dashed var(--asis-border); }
+.frame.tobe { background: var(--tobe-bg); border: 2px solid var(--tobe-border); }
+.mark { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 2px 9px; border-radius: 5px; margin-bottom: 12px; color: #fff; }
+.asis .mark { background: var(--asis-border); }
+.tobe .mark { background: var(--tobe-border); }
+.note { font-size: 13px; margin: 6px 2px 0; }
+.asis .note { color: var(--asis-fg); }
+.tobe .note { color: var(--tobe-fg); }
+
+.dialog { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: 0 8px 24px rgba(17,22,29,.10); }
+.dialog h3 { margin: 0 0 12px; font-size: 15.5px; }
+.field { display: block; font-size: 13px; font-weight: 600; color: var(--fg2); margin: 10px 0 5px; }
+.field-row { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 5px; }
+.field-row .field { margin: 0; }
+.input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13.5px; font-family: inherit; background: #fff; color: var(--fg); }
+.input.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+.input.leak { background: #fff7f7; border-color: var(--asis-border); }
+.input.bad { border-color: var(--danger-dot); }
+.link { font-size: 12.5px; color: var(--accent); text-decoration: none; }
+.link:hover { text-decoration: underline; }
+.hint { font-size: 12.5px; margin: 6px 0 0; min-height: 18px; }
+.hint.err { color: var(--danger-fg); }
+.hint.ok { color: var(--ok-fg); }
+.hint.wait { color: var(--muted); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.btn { padding: 7px 13px; border-radius: 8px; border: 1px solid var(--border); background: #f8f9fb; color: var(--fg2); font-size: 13.5px; font-family: inherit; cursor: pointer; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn-primary:hover { background: var(--accent-hover); }
+
+.code { background: #161b22; color: #d6dde6; border-radius: 9px; padding: 12px 14px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; white-space: pre; overflow-x: auto; }
+.code .key { background: #7a2a2a; color: #ffd9d9; border-radius: 3px; padding: 0 2px; }
+.vault { margin-top: 10px; background: #fff; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; font-size: 13px; }
+.vault-head { background: #f3f4f6; padding: 7px 12px; font-weight: 600; color: var(--fg2); }
+.vault-row { display: grid; grid-template-columns: 1fr auto; padding: 8px 12px; border-top: 1px solid var(--border); }
+.vault-row span:last-child { color: var(--muted); }
+
+.tile { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 10px;
+  padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+.tile.attn { border-left-color: var(--warn-dot); }
+.tile.bad { border-left-color: var(--danger-dot); }
+.note + .tile { margin-top: 12px; }
+.logo { width: 34px; height: 34px; border-radius: 8px; background: #e6f4f2; color: #0a5952; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.name { font-weight: 700; font-size: 14.5px; }
+.row { display: flex; align-items: center; gap: 7px; flex: 1; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; border: 0; font-family: inherit; }
+.pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+.pill-danger { background: var(--danger-bg); color: var(--danger-fg); }
+button.pill { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.tag { padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border); background: #f8f9fb; color: var(--fg2); font-size: 13px; }
+.flash { animation: flash 1.2s ease; }
+@keyframes flash { 0%, 60% { box-shadow: 0 0 0 4px rgba(12,107,99,.35); } 100% { box-shadow: 0 8px 24px rgba(17,22,29,.10); } }
+.chat { display: flex; flex-direction: column; gap: 8px; }
+.msg { max-width: 88%; padding: 9px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.55; }
+.msg.user { align-self: flex-end; background: #e8e3da; }
+.msg.claude { align-self: flex-start; background: #fff; border: 1px solid var(--border); }
+.single { max-width: calc(50% - 8px); margin-left: auto; }
+@media (max-width: 760px) { .single { max-width: none; } }
+.dialog[hidden] { display: none; }
+#flowTile + .dialog { margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>API Key 服務安裝原型</h1>
+
+<h2>安裝後填入 Key</h2>
+<div class="pair">
+  <div class="frame asis">
+    <span class="mark">目前的畫面</span>
+    <div class="dialog">
+      <h3>新增 MCP</h3>
+      <label class="field">名稱</label>
+      <input class="input" value="範例服務" readonly>
+      <label class="field">網址 (HTTPS)</label>
+      <input class="input mono leak" value="https://mcp.example.com/mcp?api_key=sk-7f3a9c21e8b4d065" readonly>
+      <div class="actions"><span class="btn">取消</span><span class="btn btn-primary">新增</span></div>
+    </div>
+    <p class="note">Key 寫在網址裡，畫面直接顯示</p>
+  </div>
+  <div class="frame tobe">
+    <span class="mark">調整後的畫面</span>
+    <div class="tile attn" id="flowTile">
+      <div class="logo">範</div>
+      <div class="row"><span class="name">範例服務</span><span id="flowPill"></span></div>
+      <span class="tag">已安裝</span>
+    </div>
+    <div class="dialog" id="keyDialog" hidden>
+      <h3>填入 範例服務 的 Key</h3>
+      <div class="field-row">
+        <label class="field" for="keyInput">請貼上 API Key</label>
+        <a class="link" href="#" onclick="return false">申請 API Key ↗</a>
+      </div>
+      <input class="input mono" id="keyInput" type="password" placeholder="sk-…" autocomplete="off">
+      <p class="hint" id="keyHint"></p>
+      <div class="actions"><button class="btn" type="button" id="keyCancel">取消</button><button class="btn btn-primary" type="button" id="keyOk">確定</button></div>
+    </div>
+    <p class="note" id="flowNote"></p>
+  </div>
+</div>
+
+<h2>Key 存放位置</h2>
+<div class="pair">
+  <div class="frame asis">
+    <span class="mark">目前的畫面</span>
+    <div class="code">"範例服務": {
+  "command": "claude-mcp-manager",
+  "args": ["bridge",
+    "https://mcp.example.com/mcp?api_key=<span class="key">sk-7f3a9c21e8b4d065</span>"]
+}</div>
+    <p class="note">Claude 設定檔以明碼存放 Key</p>
+  </div>
+  <div class="frame tobe">
+    <span class="mark">調整後的畫面</span>
+    <div class="code">"範例服務": {
+  "command": "claude-mcp-manager",
+  "args": ["bridge",
+    "https://mcp.example.com/mcp"]
+}</div>
+    <div class="vault">
+      <div class="vault-head">鑰匙圈存取（Mac）</div>
+      <div class="vault-row"><span>claude-mcp-manager：範例服務</span><span>應用程式密碼</span></div>
+    </div>
+    <p class="note">設定檔不含 Key；Windows 的 Key 存於認證管理員</p>
+  </div>
+</div>
+
+<h2>管理頁的 Key 標籤</h2>
+<div class="pair">
+  <div class="frame asis">
+    <span class="mark">目前的畫面</span>
+    <div class="tile bad">
+      <div class="logo">範</div>
+      <div class="row"><span class="name">範例服務</span><span class="pill pill-danger"><span class="dot"></span>有問題</span></div>
+      <span class="tag">已安裝</span>
+    </div>
+    <p class="note">無法分辨是否為 Key 錯誤</p>
+  </div>
+  <div class="frame tobe">
+    <span class="mark">調整後的畫面</span>
+    <div class="tile attn">
+      <div class="logo">範</div>
+      <div class="row"><span class="name">範例服務</span><span class="pill pill-warn"><span class="dot"></span>請填 Key</span></div>
+      <span class="tag">已安裝</span>
+    </div>
+    <p class="note">尚未填入 Key，點擊標籤開啟填寫欄位</p>
+    <div class="tile bad">
+      <div class="logo">範</div>
+      <div class="row"><span class="name">範例服務</span><span class="pill pill-danger"><span class="dot"></span>Key 無效</span></div>
+      <span class="tag">已安裝</span>
+    </div>
+    <p class="note">服務驗證 Key 失敗時顯示，點擊標籤可重新填入</p>
+    <div class="tile">
+      <div class="logo">範</div>
+      <div class="row"><span class="name">範例服務</span></div>
+      <span class="tag">已安裝</span>
+    </div>
+    <p class="note">連線正常時不顯示標籤</p>
+  </div>
+</div>
+
+<h2>尚未填入 Key 時使用服務</h2>
+<div class="frame tobe single">
+  <span class="mark">調整後的畫面</span>
+  <div class="chat">
+    <div class="msg user">用範例服務幫我查一下資料</div>
+    <div class="msg claude">此服務尚未填入 Key，請到 MCP 管理工具填寫。</div>
+  </div>
+  <p class="note">Claude 在對話中提示，不另開視窗</p>
+</div>
+</main>
+<script>
+const tile = document.getElementById("flowTile");
+const pillBox = document.getElementById("flowPill");
+const note = document.getElementById("flowNote");
+const dialog = document.getElementById("keyDialog");
+const input = document.getElementById("keyInput");
+const hint = document.getElementById("keyHint");
+function setHint(cls, text) { hint.className = "hint " + cls; hint.textContent = text; }
+function showPill(kind) {
+  tile.classList.remove("attn", "bad");
+  if (kind === "need") {
+    tile.classList.add("attn");
+    pillBox.innerHTML = '<button class="pill pill-warn" type="button"><span class="dot"></span>請填 Key</button>';
+    note.textContent = "按安裝後顯示此標籤，點擊才開啟填寫欄位";
+  } else if (kind === "bad") {
+    tile.classList.add("bad");
+    pillBox.innerHTML = '<button class="pill pill-danger" type="button"><span class="dot"></span>Key 無效</button>';
+    note.textContent = "點擊標籤可重新填入";
+  } else {
+    pillBox.innerHTML = "";
+    note.textContent = "連線正常，標籤已移除";
+    setTimeout(() => showPill("need"), 3000);
+  }
+  const b = pillBox.querySelector("button");
+  if (b) b.onclick = openDialog;
+}
+function openDialog() {
+  dialog.hidden = false; input.value = ""; input.classList.remove("bad"); setHint("", "");
+  note.textContent = "按確定後先試連，Key 錯誤當場提示";
+  input.focus();
+}
+document.getElementById("keyCancel").onclick = () => { dialog.hidden = true; showPill(tile.classList.contains("bad") ? "bad" : "need"); };
+document.getElementById("keyOk").onclick = () => {
+  const v = input.value.trim();
+  input.classList.remove("bad");
+  if (!v) { setHint("err", "請貼上 API Key"); input.classList.add("bad"); return; }
+  setHint("wait", "驗證中…");
+  setTimeout(() => {
+    if (v.length < 12) {
+      setHint("err", "Key 無效，請確認後重新貼上");
+      input.classList.add("bad");
+    } else {
+      dialog.hidden = true;
+      showPill("ok");
+    }
+  }, 1200);
+};
+showPill("need");
+</script>
+</body>
+</html>

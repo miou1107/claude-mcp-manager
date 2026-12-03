@@ -47,6 +47,12 @@ pub fn sanitize(list: &Value) -> Vec<Value> {
             let id = Some(text(it, "id")).filter(|s| !s.is_empty()).unwrap_or_else(|| name.clone());
             let docs = Some(field(it, "docs")).filter(|s| https(s));
             let desc = it.get("desc").cloned().unwrap_or(Value::Null);
+            // A server that takes an API key: where the key goes, and the page to get one.
+            let api_key = it.get("apiKey").and_then(|k| {
+                let spec = crate::apikey::KeySpec::from_catalog(k)?;
+                let signup = Some(field(k, "signup")).filter(|s| https(s));
+                Some(json!({ "place": spec.as_arg(), "signup": signup }))
+            });
             Some(json!({
                 "id": id,
                 "name": name,
@@ -55,6 +61,7 @@ pub fn sanitize(list: &Value) -> Vec<Value> {
                 "icon": text(it, "icon"),
                 "needsSignIn": it.get("needsSignIn").and_then(|x| x.as_bool()).unwrap_or(false),
                 "desc": { "zh": text(&desc, "zh"), "en": text(&desc, "en") },
+                "apiKey": api_key,
             }))
         })
         .take(MAX_ITEMS)
@@ -77,6 +84,26 @@ pub fn fetch() -> Result<Vec<Value>, String> {
 }
 
 #[cfg(test)]
+mod key_tests {
+    use super::sanitize;
+    use serde_json::json;
+
+    #[test]
+    fn a_server_that_takes_a_key_says_where_it_goes_and_where_to_get_one() {
+        let list = json!({ "items": [
+            { "name": "A", "url": "https://a.example/mcp",
+              "apiKey": { "in": "header", "name": "X-Api-Key", "signup": "https://a.example/keys" } },
+            { "name": "B", "url": "https://b.example/mcp", "apiKey": { "in": "cookie", "name": "k" } },
+            { "name": "C", "url": "https://c.example/mcp", "apiKey": { "in": "bearer", "signup": "http://c.example/keys" } },
+        ] });
+        let out = sanitize(&list);
+        assert_eq!(out[0]["apiKey"], json!({ "place": "header:X-Api-Key", "signup": "https://a.example/keys" }));
+        assert!(out[1]["apiKey"].is_null(), "an unknown place is dropped");
+        assert_eq!(out[2]["apiKey"], json!({ "place": "bearer", "signup": null }), "only https sign-up pages");
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -96,6 +123,7 @@ mod tests {
         assert_eq!(out.len(), 2, "no host with a dot, or an over-long address, is dropped");
         assert_eq!(out[0]["id"], "A");
         assert_eq!(out[0]["needsSignIn"], true);
+        assert!(out[0]["apiKey"].is_null());
         assert_eq!(out[0]["desc"]["en"], "First");
         assert_eq!(out[1]["id"], "Echo", "a missing id falls back to the name");
         assert!(out[1]["docs"].is_null(), "only https:// documentation links are kept");

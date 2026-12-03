@@ -8,6 +8,9 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const page = fs.readFileSync(path.join(ROOT, "src/ui/index.html"), "utf8");
 // The marketplace prototype the owner approved on 2026-12-01 (sample data replaced with examples).
 const prototype = fs.readFileSync(path.join(ROOT, "docs/prototype/marketplace.html"), "utf8");
+// Sign-in tags and API Key prototypes, approved by the owner on 2026-12-03.
+const laterPrototypes = ["sign-in.html", "api-key.html"]
+  .map((f) => fs.readFileSync(path.join(ROOT, "docs/prototype", f), "utf8")).join("\n");
 
 // Chinese text the owner approved on 2026-11-30 for cases the prototype does not show.
 const APPROVED_ADDITIONS = [
@@ -25,7 +28,7 @@ const APPROVED_ADDITIONS = [
   "在對話中直接使用", "首次使用需登入對應服務的帳號", "例：用 OPS 查上個月的營收", "開始使用",
   "回報問題", "例：安裝 OPS 後顯示「有問題」", "送出時會附上作業系統、工具版本與錯誤紀錄", "送出", "已送出回報",
 ];
-const approved = (p) => prototype.includes(p) || APPROVED_ADDITIONS.some((a) => a.includes(p));
+const approved = (p) => prototype.includes(p) || laterPrototypes.includes(p) || APPROVED_ADDITIONS.some((a) => a.includes(p));
 
 // Every run of CJK text on the page must be prototype text or an approved addition.
 test("every Chinese string on the page is approved text", () => {

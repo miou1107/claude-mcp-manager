@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::io::Read;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tiny_http::{Header, Method, Request, Response};
@@ -22,6 +22,8 @@ pub struct Ctx {
     pub update: Arc<Mutex<UpdateState>>,
     pub catalog: Arc<Mutex<CatalogState>>,
     pub checks: Arc<Mutex<HashMap<String, CheckJob>>>,
+    // Sign-ins started from the page and still open in the browser, as "profile\nentry name".
+    pub signing: Arc<Mutex<HashSet<String>>>,
 }
 
 // A self-check per profile. It probes every installed server (up to 15 seconds each), so it runs on a
@@ -39,9 +41,9 @@ fn check_json(job: Option<&CheckJob>) -> Value {
     }
 }
 
-fn start_check(ctx: &Ctx, profile: &str) -> Resp {
+fn start_check(ctx: &Ctx, profile: &str) -> Result<Value, Resp> {
     let Ok(dir) = find_dir(profile) else {
-        return json_resp(400, &json!({ "error": "unknown_profile" }));
+        return Err(json_resp(400, &json!({ "error": "unknown_profile" })));
     };
     let mut jobs = ctx.checks.lock().unwrap();
     let job = jobs.entry(profile.to_string()).or_default();
@@ -58,7 +60,88 @@ fn start_check(ctx: &Ctx, profile: &str) -> Resp {
             job.running = false;
         });
     }
-    json_resp(200, &check_json(Some(job)))
+    Ok(check_json(Some(job)))
+}
+
+// The page's self-check answer, plus which of this profile's entries are signing in right now.
+fn check_with_signing(ctx: &Ctx, profile: &str, mut v: Value) -> Value {
+    let prefix = format!("{profile}\n");
+    let names: Vec<String> = ctx
+        .signing
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|k| k.strip_prefix(&prefix).map(String::from))
+        .collect();
+    if let Some(o) = v.as_object_mut() {
+        o.insert("signingIn".into(), json!(names));
+    }
+    v
+}
+
+// A server entry this page manages: its profile folder and the entry itself.
+fn find_entry(profile: &str, name: &str, exe: &std::path::Path) -> Option<(PathBuf, config::Entry)> {
+    let dir = find_dir(profile).ok()?;
+    let data = config::read_profile(&dir, exe).ok()?;
+    let entry = data.entries.into_iter().find(|e| e.name == name && e.kind == "url" && e.source.is_some())?;
+    Some((dir, entry))
+}
+
+// Opens the sign-in page for one entry: after it is installed, or when its tag says to sign in. The
+// browser sign-in can take minutes, so it runs on its own thread; the page sees it in signingIn.
+fn start_sign_in(ctx: &Ctx, profile: &str, name: &str) -> Resp {
+    let Some((_, entry)) = find_entry(profile, name, &ctx.exe) else {
+        return json_resp(400, &json!({ "error": "unknown_entry" }));
+    };
+    let url = entry.source.clone().unwrap_or_default();
+    let key = format!("{profile}\n{name}");
+    if !ctx.signing.lock().unwrap().insert(key.clone()) {
+        return json_resp(200, &json!({ "signingIn": true }));
+    }
+    crate::util::log("manager", &format!("sign in to {} from the page (profile {profile:?})", host_of(&url)));
+    let signing = ctx.signing.clone();
+    std::thread::spawn(move || {
+        let oauth = crate::oauth::OAuth::new(&url, entry.profile.as_deref(), &platform::install_dir());
+        let old = oauth.access_token();
+        let done = oauth.authorize(None, old.as_deref()).is_some();
+        crate::util::log("manager", &format!("sign in to {}: {}", host_of(&url), if done { "done" } else { "not completed" }));
+        signing.lock().unwrap().remove(&key);
+    });
+    json_resp(200, &json!({ "signingIn": true }))
+}
+
+// Saves an API key the person pasted, after trying it on the server: a key the server refuses is
+// not saved, so the dialog can say so at once.
+fn save_key(ctx: &Ctx, profile: &str, name: &str, key: &str) -> Resp {
+    let Some((_, entry)) = find_entry(profile, name, &ctx.exe) else {
+        return json_resp(400, &json!({ "error": "unknown_entry" }));
+    };
+    let Some(spec) = entry.key.as_deref().and_then(crate::apikey::KeySpec::parse) else {
+        return json_resp(400, &json!({ "error": "no_key_needed" }));
+    };
+    let key = key.trim();
+    if !crate::apikey::valid_key(key) {
+        return json_resp(400, &json!({ "error": "key_invalid" }));
+    }
+    let url = entry.source.clone().unwrap_or_default();
+    let answer = crate::selfcheck::try_key(&url, &spec, key);
+    let outcome = match &answer {
+        crate::selfcheck::KeyAnswer::Works => "works".to_string(),
+        crate::selfcheck::KeyAnswer::Refused => "refused".to_string(),
+        crate::selfcheck::KeyAnswer::Unreachable(r) => format!("not checked ({r})"),
+    };
+    crate::util::log("manager", &format!("Key for {} (profile {profile:?}): {outcome}", host_of(&url)));
+    match answer {
+        crate::selfcheck::KeyAnswer::Works => match crate::apikey::set(entry.profile.as_deref(), &url, key) {
+            Ok(()) => json_resp(200, &json!({ "ok": true })),
+            Err(e) => {
+                crate::util::log("manager", &format!("could not save the Key: {e}"));
+                json_resp(500, &json!({ "error": "key_not_saved" }))
+            }
+        },
+        crate::selfcheck::KeyAnswer::Refused => json_resp(400, &json!({ "error": "key_invalid" })),
+        crate::selfcheck::KeyAnswer::Unreachable(_) => json_resp(502, &json!({ "error": "cannot_verify" })),
+    }
 }
 
 fn query_param(url: &str, key: &str) -> Option<String> {
@@ -317,8 +400,9 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
         ("/api/state", Method::Get) => json_resp(200, &build_state(&ctx.exe)),
         ("/api/entries", Method::Post) => match find_dir(&s(&parsed, "profile")) {
             Ok(dir) => {
-                let (name, url) = (s(&parsed, "name"), s(&parsed, "url"));
-                let r = config::add_entry(&dir, &name, &url, &ctx.exe);
+                let (name, url, key) = (s(&parsed, "name"), s(&parsed, "url"), s(&parsed, "key"));
+                let key = Some(key).filter(|k| !k.is_empty());
+                let r = config::add_entry_with_key(&dir, &name, &url, &ctx.exe, key.as_deref());
                 let shown = r.as_deref().unwrap_or(&name).to_string();
                 log_change("install", &s(&parsed, "profile"), &format!("{shown:?} ({})", host_of(&url)), &r);
                 config_result(r)
@@ -338,7 +422,12 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
         ("/api/entries", Method::Delete) => match find_dir(&s(&parsed, "profile")) {
             Ok(dir) => {
                 let name = s(&parsed, "name");
+                // A removed server's API key goes too, so it is not left behind in the keychain.
+                let key_of = find_entry(&s(&parsed, "profile"), &name, &ctx.exe).filter(|(_, e)| e.key.is_some());
                 let r = config::delete_entry(&dir, &name);
+                if let (Ok(_), Some((_, e))) = (&r, key_of) {
+                    crate::apikey::delete(e.profile.as_deref(), e.source.as_deref().unwrap_or(""));
+                }
                 log_change("remove", &s(&parsed, "profile"), &format!("{name:?}"), &r);
                 config_result(r)
             }
@@ -346,12 +435,18 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
         },
         ("/api/selfcheck", Method::Get) => {
             let profile = query_param(&url, "profile").unwrap_or_default();
-            if query_param(&url, "start").is_some() {
+            let job = if query_param(&url, "start").is_some() {
                 start_check(ctx, &profile)
             } else {
-                json_resp(200, &check_json(ctx.checks.lock().unwrap().get(&profile)))
+                Ok(check_json(ctx.checks.lock().unwrap().get(&profile)))
+            };
+            match job {
+                Ok(v) => json_resp(200, &check_with_signing(ctx, &profile, v)),
+                Err(resp) => resp,
             }
         }
+        ("/api/signin", Method::Post) => start_sign_in(ctx, &s(&parsed, "profile"), &s(&parsed, "name")),
+        ("/api/key", Method::Post) => save_key(ctx, &s(&parsed, "profile"), &s(&parsed, "name"), &s(&parsed, "key")),
         ("/api/restart", Method::Post) => {
             let r = claude_app::restart_with_newest();
             crate::util::log("manager", &format!("restart Claude from page: {r}"));

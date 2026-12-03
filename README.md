@@ -46,8 +46,15 @@ The program then installs itself into a fixed folder in your user account:
 3. Click **Restart Claude** in the banner. Claude asks before closing; conversations in progress
    are interrupted. The page closes Claude and opens it again; if Claude does not close or does not
    reopen, the banner says to open Claude yourself.
-4. If the server needs a sign-in, Claude's first use of it opens the browser to sign in once. Claude
-   lists the server right away; its tools appear as soon as the sign-in is done.
+4. If the server needs a sign-in, installing it opens its sign-in page once. If you close that page,
+   the server shows **Sign in**; click it to open the page again. When a sign-in can no longer be
+   renewed, Claude asks in the chat whether to sign in again and opens the page only if you say yes.
+   A sign-in is renewed in the background before it runs out.
+5. If the server needs an API Key, it shows **Enter Key**. Click it, paste the Key and click **OK**.
+   The page checks the Key with the server first; a Key the server refuses is not saved and the dialog
+   says **Key invalid**. The Key is kept in the macOS Keychain or the Windows Credential Manager, never
+   in Claude's config file, and is deleted when you remove the server. Until a Key is entered, Claude
+   answers that the Key has not been entered and to enter it in the MCP manager.
 
 Opening the program again while its window is open brings that window to the front. Closing the
 window ends the program (an update in progress finishes first). Documentation links and sign-in pages
@@ -62,15 +69,18 @@ program stops on its own a few minutes later.
 - **My Claude account**: one entry per Claude data folder that Claude has opened (account switchers
   keep several), shown by the email that folder is signed in with now. The email is read from Claude's own files on this computer and
   is never sent anywhere.
-- **Installed MCP servers**: each server shows whether it works, needs a sign-in, or has a problem
+- **Installed MCP servers**: each server shows whether it works, its sign-in (**Sign in**, **Signing in**,
+  **Signed in**), its Key (**Enter Key**, **Key invalid**), or a problem
   (the page runs a self-check when it opens; **Self-check** runs it again). URL entries can be edited;
   other entries (local programs) can only be removed, and their commands are never shown.
 - **Built-in Claude extensions**: read-only list of installed desktop extensions.
 - **Recommended**: the list is a JSON file kept outside this repository, so its owner can add or remove
   servers without a new release. Release builds read its address from the `CMM_CATALOG_URL` secret at
   build time; a build without it, or a list that cannot be fetched, shows no recommendations. Each item
-  needs `name` and an `https://` `url`; `id`, `docs`, `icon`, `needsSignIn` and `desc.zh` / `desc.en`
-  are optional, and items without a URL are not shown.
+  needs `name` and an `https://` `url`; `id`, `docs`, `icon`, `needsSignIn`, `apiKey` and
+  `desc.zh` / `desc.en` are optional, and items without a URL are not shown. `apiKey` says where the
+  server expects the Key: `{"in": "bearer"}`, `{"in": "header", "name": "X-Api-Key"}` or
+  `{"in": "query", "name": "key"}`, plus an optional `https://` `signup` page where people get one.
 - **Report a problem** (under the side panel): sends what you type to the maintainer, who receives it
   as a GitHub issue together with the operating system, the app version, the installed server names,
   the self-check results and the end of the program's log. Account emails are not sent, every web

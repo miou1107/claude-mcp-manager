@@ -227,6 +227,7 @@ pub fn run_manager() {
         update,
         catalog,
         checks: Arc::new(Mutex::new(std::collections::HashMap::new())),
+        signing: Arc::new(Mutex::new(std::collections::HashSet::new())),
     };
 
     let serve = move || loop {

@@ -470,12 +470,28 @@ pub fn profile_id(dir: &Path) -> String {
 
 const PROFILE_ARG: &str = "--profile=";
 
-fn bridge_args(url: &str, dir: &Path) -> Value {
-    serde_json::json!(["bridge", url, format!("{PROFILE_ARG}{}", profile_id(dir))])
+fn bridge_args(url: &str, dir: &Path, key: Option<&str>) -> Value {
+    let mut args = vec![Value::from("bridge"), Value::from(url), Value::from(format!("{PROFILE_ARG}{}", profile_id(dir)))];
+    if let Some(k) = key {
+        args.push(Value::from(format!("{}{k}", crate::apikey::KEY_ARG)));
+    }
+    Value::Array(args)
 }
 
-fn bridge_value(exe: &Path, url: &str, dir: &Path) -> Value {
-    serde_json::json!({ "command": exe.to_string_lossy(), "args": bridge_args(url, dir) })
+fn bridge_value(exe: &Path, url: &str, dir: &Path, key: Option<&str>) -> Value {
+    serde_json::json!({ "command": exe.to_string_lossy(), "args": bridge_args(url, dir, key) })
+}
+
+// Where the entry's API key goes (`bearer`, `header:Name`, `query:name`), for servers that take one.
+fn entry_key(entry: &Value) -> Option<String> {
+    entry
+        .get("args")?
+        .as_array()?
+        .iter()
+        .skip(2)
+        .filter_map(|v| v.as_str()?.strip_prefix(crate::apikey::KEY_ARG))
+        .find(|k| crate::apikey::KeySpec::parse(k).is_some())
+        .map(String::from)
 }
 
 // The profile id an entry carries; entries written before ids existed have none.
@@ -502,6 +518,9 @@ pub struct Entry {
     // Which sign-in this entry uses; not shown on the page.
     #[serde(skip)]
     pub profile: Option<String>,
+    // Where this server takes an API key; the page shows the Key tag for these entries.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -530,6 +549,7 @@ pub fn read_profile(dir: &Path, exe: &Path) -> Result<ProfileData, ConfigError> 
                         kind: "url".into(),
                         source,
                         profile: entry_profile(e),
+                        key: entry_key(e),
                     };
                 }
             }
@@ -538,6 +558,7 @@ pub fn read_profile(dir: &Path, exe: &Path) -> Result<ProfileData, ConfigError> 
                 kind: "local".into(),
                 source: None,
                 profile: None,
+                key: None,
             }
         })
         .collect();
@@ -578,11 +599,20 @@ pub fn read_extensions(dir: &Path) -> Vec<String> {
         .unwrap_or_default()
 }
 
+#[cfg(test)]
 pub fn add_entry(dir: &Path, name: &str, url: &str, exe: &Path) -> Result<String, ConfigError> {
+    add_entry_with_key(dir, name, url, exe, None)
+}
+
+// `key` says where the server takes an API key (from the recommended list), or None.
+pub fn add_entry_with_key(dir: &Path, name: &str, url: &str, exe: &Path, key: Option<&str>) -> Result<String, ConfigError> {
     let mut state = load(dir)?;
     let url = url.trim();
     if !valid_url(url) {
         return Err(ConfigError::new("invalid_url"));
+    }
+    if key.is_some_and(|k| crate::apikey::KeySpec::parse(k).is_none()) {
+        return Err(ConfigError::new("invalid_key_place"));
     }
     let taken = server_names(&state);
     let name = name.trim();
@@ -595,7 +625,7 @@ pub fn add_entry(dir: &Path, name: &str, url: &str, exe: &Path) -> Result<String
         name.to_string()
     };
     let original = state.raw.clone();
-    put_entry(&mut state, &final_name, &bridge_value(exe, url, dir), None);
+    put_entry(&mut state, &final_name, &bridge_value(exe, url, dir, key), None);
     save(dir, &state, original.as_deref())?;
     Ok(final_name)
 }
@@ -630,11 +660,12 @@ pub fn edit_entry(
     if final_name != old_name && names.iter().any(|n| n == final_name) {
         return Err(ConfigError::new("duplicate_name"));
     }
-    // Preserve any extra fields the entry had, update command + args.
+    // Preserve any extra fields the entry had, update command + args. The API key place stays.
+    let key = entry_key(&current);
     let mut value = current;
     if let Some(obj) = value.as_object_mut() {
         obj.insert("command".into(), Value::String(exe.to_string_lossy().into_owned()));
-        obj.insert("args".into(), bridge_args(url, dir));
+        obj.insert("args".into(), bridge_args(url, dir, key.as_deref()));
     }
     let original = state.raw.clone();
     if final_name == old_name {

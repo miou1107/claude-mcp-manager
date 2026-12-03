@@ -5,6 +5,7 @@
 //   (no arguments)  the manager page: install self, start the local page, show it in a window
 //   bridge <url>    stdio MCP server that forwards to a remote MCP server (started by Claude)
 mod account;
+mod apikey;
 mod bridge;
 mod catalog;
 mod claude_app;
@@ -25,15 +26,18 @@ mod util;
 mod version;
 mod window;
 
-// `bridge <url> [--profile=<id>]`: the id says which Claude profile the entry belongs to.
-fn bridge_args(args: &[String]) -> Option<(String, Option<String>)> {
+// `bridge <url> [--profile=<id>] [--key=<place>]`: the id says which Claude profile the entry belongs
+// to; the key place says where a server that takes an API key wants it.
+fn bridge_args(args: &[String]) -> Option<(String, Option<String>, Option<String>)> {
     let url = args.first()?.clone();
-    let profile = args[1..]
-        .iter()
-        .filter_map(|a| a.strip_prefix("--profile="))
-        .find(|id| !id.is_empty())
-        .map(String::from);
-    Some((url, profile))
+    let flag = |prefix: &str| {
+        args[1..]
+            .iter()
+            .filter_map(|a| a.strip_prefix(prefix))
+            .find(|v| !v.is_empty())
+            .map(String::from)
+    };
+    Some((url, flag("--profile="), flag(apikey::KEY_ARG)))
 }
 
 fn main() {
@@ -94,7 +98,9 @@ fn main() {
             println!("{}", claude_app::restart_claude());
         }
         Some("bridge") => match bridge_args(&args[1..]) {
-            Some((url, profile)) => bridge::run_bridge(&url, profile.as_deref(), &platform::install_dir()),
+            Some((url, profile, key)) => {
+                bridge::run_bridge(&url, profile.as_deref(), key.as_deref(), &platform::install_dir())
+            }
             None => {
                 util::log("bridge", "usage: bridge <url>");
                 std::process::exit(2);
@@ -113,12 +119,16 @@ mod tests {
     #[test]
     fn bridge_arguments_carry_an_optional_profile_id() {
         let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(bridge_args(&a(&["https://h/mcp"])), Some(("https://h/mcp".into(), None)));
+        assert_eq!(bridge_args(&a(&["https://h/mcp"])), Some(("https://h/mcp".into(), None, None)));
         assert_eq!(
             bridge_args(&a(&["https://h/mcp", "--profile=abc"])),
-            Some(("https://h/mcp".into(), Some("abc".into())))
+            Some(("https://h/mcp".into(), Some("abc".into()), None))
         );
-        assert_eq!(bridge_args(&a(&["https://h/mcp", "--profile="])), Some(("https://h/mcp".into(), None)));
+        assert_eq!(
+            bridge_args(&a(&["https://h/mcp", "--profile=abc", "--key=header:X-Key"])),
+            Some(("https://h/mcp".into(), Some("abc".into()), Some("header:X-Key".into())))
+        );
+        assert_eq!(bridge_args(&a(&["https://h/mcp", "--profile="])), Some(("https://h/mcp".into(), None, None)));
         assert_eq!(bridge_args(&a(&[])), None);
     }
 }
