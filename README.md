@@ -49,7 +49,9 @@ The program then installs itself into a fixed folder in your user account:
 4. If the server needs a sign-in, installing it opens its sign-in page once. If you close that page,
    the server shows **Sign in**; click it to open the page again. When a sign-in can no longer be
    renewed, Claude asks in the chat whether to sign in again and opens the page only if you say yes.
-   A sign-in is renewed in the background before it runs out.
+   A sign-in is renewed in the background before it runs out. To find where a server keeps its
+   sign-in settings, the manager asks the server first, so servers that keep them under their own
+   path (such as `https://host/app/.well-known/...`) work too.
 5. If the server needs an API Key, it shows **Enter Key**. Click it, paste the Key and click **OK**.
    The page checks the Key with the server first; a Key the server refuses is not saved and the dialog
    says **Key invalid**. The Key is kept in the macOS Keychain or the Windows Credential Manager, never
