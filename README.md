@@ -83,7 +83,9 @@ program stops on its own a few minutes later.
   `{"in": "query", "name": "key"}`, plus an optional `https://` `signup` page where people get one.
 - **Report a problem** (under the side panel): sends what you type to the maintainer, who receives it
   as a GitHub issue together with the operating system, the app version, the installed server names,
-  the self-check results and the end of the program's log. Account emails are not sent, every web
+  the self-check results, the end of the program's log and, for each installed server, the end of
+  Claude's own log for it (when Claude started it, timed out or saw it close; the messages themselves,
+  which can hold your data, are left out). Account emails are not sent, every web
   address is cut down to its host name, and your home folder is shown as `~`. The log itself stays in `logs/` under the install
   folder. Builds made without a report address hide the button. The log records every install, edit, removal and Claude
   restart made from the page, and every sign-in and sign-in renewal, by server name and host name only.

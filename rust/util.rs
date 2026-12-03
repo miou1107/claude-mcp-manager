@@ -117,8 +117,25 @@ pub fn sleep_ms(ms: u64) {
 // `connect` bounds how long we wait to establish the connection; reads are left unbounded so the
 // bridge can hold a long-lived Server-Sent-Events stream open. Short calls set their own per-request
 // timeout on top of this.
+// The form of a server address that sign-ins and Keys are filed under. The bridge connects to the
+// parsed address (a bare host gains a "/", the host is lower-cased, ":443" is dropped), so the page
+// must file and look them up under that same form.
+pub fn canonical_url(url: &str) -> String {
+    url::Url::parse(url).map(|u| u.to_string()).unwrap_or_else(|_| url.to_string())
+}
+
 pub fn http_agent(connect: std::time::Duration) -> ureq::Agent {
     let mut b = ureq::AgentBuilder::new().timeout_connect(connect);
+    if let Ok(connector) = native_tls::TlsConnector::new() {
+        b = b.tls_connector(std::sync::Arc::new(connector));
+    }
+    b.build()
+}
+
+// The same, but never following a redirect: a Key sent in a header or the address must not reach
+// another host that the server redirects to.
+pub fn http_agent_no_redirects(connect: std::time::Duration) -> ureq::Agent {
+    let mut b = ureq::AgentBuilder::new().timeout_connect(connect).redirects(0);
     if let Ok(connector) = native_tls::TlsConnector::new() {
         b = b.tls_connector(std::sync::Arc::new(connector));
     }
@@ -128,6 +145,13 @@ pub fn http_agent(connect: std::time::Duration) -> ureq::Agent {
 #[cfg(test)]
 mod tests {
     use super::format_utc;
+
+    #[test]
+    fn server_addresses_are_filed_in_one_form() {
+        assert_eq!(super::canonical_url("https://H.example"), "https://h.example/");
+        assert_eq!(super::canonical_url("https://h.example:443/mcp"), "https://h.example/mcp");
+        assert_eq!(super::canonical_url("https://h.example/mcp"), "https://h.example/mcp");
+    }
 
     #[test]
     fn utc_dates_are_formatted() {

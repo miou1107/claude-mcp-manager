@@ -1,15 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { handler, issueFor, allow, resetLimits } from "../relay/server.mjs";
+import { handler, issueFor, allow, resetLimits, assignees } from "../relay/server.mjs";
 
 const sample = {
   message: "After installing a server it shows a problem",
   app: { version: "0.1.9", os: "windows", osVersion: "10.0.26100", arch: "x86_64" },
   profiles: [{ name: "Claude", accountDomain: "example.com", entries: [{ name: "Notion", type: "url" }] }],
-  checks: { Claude: [{ name: "installed program", ok: true }] },
+  checks: { Claude: [{ name: "installed program", ok: true, state: "ok", status: "in place" }, { name: "Notion", ok: true, state: "needs_signin", status: "needs sign-in" }] },
   log: "2026-12-02T00:00:00Z [bridge] ``` closing fence attempt",
+  reportedAt: "2026-12-02T00:01:00Z",
+  claudeLogs: [{ profile: "Claude", server: "Notion", log: "2026-12-02T00:00:30Z [Notion] [error] Request timed out" }],
 };
+const env = { REPO: "owner-name/reports" };
 
 test("the issue carries the message, versions, servers and log", () => {
   const i = issueFor(sample);
@@ -20,6 +23,25 @@ test("the issue carries the message, versions, servers and log", () => {
   // The log contains three backticks; the fence around it must be longer.
   assert.match(i.body, /````\n2026-12-02/);
   assert.deepEqual(i.labels, ["user-report"]);
+});
+
+test("the issue is written in English and carries what is needed to debug", () => {
+  const i = issueFor(sample, env);
+  assert.match(i.title, /^\[Report\] v0\.1\.9 windows: After installing/);
+  for (const h of ["## What the user wrote", "## Environment", "## Installed MCP servers", "## Self-check", "## Logs"]) {
+    assert.ok(i.body.includes(h), h);
+  }
+  assert.doesNotMatch(i.body.replace(sample.message, ""), /[\u4e00-\u9fff]/, "no Chinese outside the user's own words");
+  assert.match(i.body, /\| Claude \| Notion \| needs\\_signin \| needs sign-in \|/);
+  assert.match(i.body, /Reported at: 2026-12-02T00:01:00Z/);
+  assert.match(i.body, /Claude's log for Claude \/ Notion/);
+  assert.match(i.body, /Request timed out/);
+});
+
+test("the issue is assigned to the repository owner unless ASSIGNEES says otherwise", () => {
+  assert.deepEqual(issueFor(sample, env).assignees, ["owner-name"]);
+  assert.deepEqual(assignees({ REPO: "o/r", ASSIGNEES: "a-one, b2 ,bad name" }), ["a-one", "b2"]);
+  assert.deepEqual(assignees({}), []);
 });
 
 test("one address is limited per hour", () => {
@@ -75,10 +97,12 @@ test("names from the computer cannot add mentions, links or table rows", () => {
   assert.match(row, /\\\[x\\\]\(https:\/\/evil\.example\)/);
 });
 
-test("a long log is cut so the issue stays under GitHub's limit", () => {
+test("long logs are cut so the issue stays under GitHub's limit", () => {
   const log = "old line\n".repeat(8_000) + "newest line";
-  const i = issueFor({ ...sample, log });
+  const claudeLogs = [1, 2, 3].map((n) => ({ profile: "Claude", server: "S" + n, log: "old claude line\n".repeat(3_000) + "newest claude " + n }));
+  const i = issueFor({ ...sample, log, claudeLogs }, env);
   assert.ok(i.body.length <= 60_000, `body is ${i.body.length} characters`);
   assert.match(i.body, /newest line/);
+  for (const n of [1, 2, 3]) assert.match(i.body, new RegExp("newest claude " + n));
   assert.match(i.body, /<\/details>$/);
 });

@@ -36,6 +36,8 @@ impl OAuth {
     // keep separate sign-ins. Entries written before profile ids existed pass None and keep the file
     // and port they always had.
     pub fn new(server_url: &str, profile: Option<&str>, install_dir: &Path) -> Self {
+        let canonical = crate::util::canonical_url(server_url);
+        let server_url = canonical.as_str();
         let hash = {
             let mut h = Sha256::new();
             if let Some(p) = profile {

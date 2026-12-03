@@ -16,8 +16,17 @@ pub enum KeySpec {
     Query(String),
 }
 
+// Header names the bridge sets itself, or that change how the request is carried, cannot hold a Key.
+const RESERVED_HEADERS: [&str; 9] = [
+    "host", "content-length", "content-type", "accept", "transfer-encoding", "connection",
+    "mcp-session-id", "mcp-protocol-version", "cookie",
+];
+
 fn valid_name(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    !s.is_empty()
+        && s.len() <= 64
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        && !RESERVED_HEADERS.contains(&s.to_ascii_lowercase().as_str())
 }
 
 impl KeySpec {
@@ -86,12 +95,16 @@ impl KeySpec {
 
 // Keys are pasted by hand: visible ASCII only, no quotes or backslashes (they would end the
 // keychain command), and a sane length.
+// `security -i` splits its input at about 4 KB and Windows keeps at most 2,560 bytes per credential.
+const MAX_KEY: usize = 2048;
+
 pub fn valid_key(key: &str) -> bool {
-    !key.is_empty() && key.len() <= 4096 && key.bytes().all(|b| (0x21..0x7f).contains(&b) && b != b'"' && b != b'\\')
+    !key.is_empty() && key.len() <= MAX_KEY && key.bytes().all(|b| (0x21..0x7f).contains(&b) && b != b'"' && b != b'\\')
 }
 
 // One key per Claude profile and server address, like sign-ins (see oauth.rs).
 fn account(profile: Option<&str>, url: &str) -> String {
+    let url = crate::util::canonical_url(url);
     let mut h = Sha256::new();
     h.update(profile.unwrap_or("").as_bytes());
     h.update(b"\n");
@@ -101,7 +114,8 @@ fn account(profile: Option<&str>, url: &str) -> String {
 
 // Tests keep keys in a folder instead of the real keychain.
 fn test_dir() -> Option<PathBuf> {
-    std::env::var_os("CMM_TEST_SECRETS_DIR").map(PathBuf::from)
+    // Only test builds honour it, so a release never writes a Key to a plain file.
+    std::env::var_os("CMM_TEST_SECRETS_DIR").filter(|_| cfg!(debug_assertions)).map(PathBuf::from)
 }
 
 pub fn get(profile: Option<&str>, url: &str) -> Option<String> {
@@ -165,11 +179,11 @@ mod store {
         );
         child.stdin.take().ok_or("no stdin")?.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
         let out = child.wait_with_output().map_err(|e| e.to_string())?;
-        let err = String::from_utf8_lossy(&out.stderr);
-        if out.status.success() && err.trim().is_empty() {
+        // The error text can repeat the input line, Key included, so only its status is reported.
+        if out.status.success() && out.stderr.iter().all(|b| b.is_ascii_whitespace()) {
             Ok(())
         } else {
-            Err(format!("keychain refused the key: {}", err.trim()))
+            Err(format!("the keychain refused the Key (exit status {:?})", out.status.code()))
         }
     }
 
@@ -238,7 +252,11 @@ mod store {
                 return None;
             }
             let c = &*cred;
-            let bytes = std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec();
+            let bytes = if c.CredentialBlob.is_null() || c.CredentialBlobSize == 0 {
+                Vec::new()
+            } else {
+                std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec()
+            };
             CredFree(cred as *mut c_void);
             String::from_utf8(bytes).ok()
         }
@@ -300,6 +318,25 @@ mod store {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_page_and_the_bridge_file_a_key_under_the_same_address() {
+        assert_eq!(super::account(Some("p"), "https://H.example"), super::account(Some("p"), "https://h.example/"));
+        assert_eq!(super::account(None, "https://h.example:443/mcp"), super::account(None, "https://h.example/mcp"));
+    }
+
+    #[test]
+    fn keys_too_long_for_the_password_stores_are_refused() {
+        assert!(super::valid_key(&"k".repeat(2048)));
+        assert!(!super::valid_key(&"k".repeat(2049)));
+    }
+
+    #[test]
+    fn a_key_cannot_go_in_a_header_the_bridge_sets_itself() {
+        assert!(super::KeySpec::parse("header:Host").is_none());
+        assert!(super::KeySpec::parse("header:mcp-session-id").is_none());
+        assert!(super::KeySpec::parse("header:X-Api-Key").is_some());
+    }
+
     use super::*;
     use serde_json::json;
 

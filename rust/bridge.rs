@@ -118,6 +118,12 @@ impl Remote {
         profile: Option<&str>,
         key: Option<crate::apikey::KeySpec>,
     ) -> Arc<Remote> {
+        // A Key must not follow a redirect to another host.
+        let agent = if key.is_some() {
+            crate::util::http_agent_no_redirects(Duration::from_secs(20))
+        } else {
+            crate::util::http_agent(Duration::from_secs(20))
+        };
         // A server that takes an API key gets the key, never a sign-in token.
         let key_value = key.as_ref().and_then(|_| crate::apikey::get(profile, url));
         let token = if key.is_some() { None } else { oauth.access_token() };
@@ -128,7 +134,7 @@ impl Remote {
             resource_metadata: Mutex::new(None),
             browser_open: AtomicBool::new(false),
             url: url.to_string(),
-            agent: crate::util::http_agent(Duration::from_secs(20)),
+            agent,
             oauth,
             session_id: Mutex::new(None),
             token: Mutex::new(token),
@@ -439,6 +445,10 @@ impl Remote {
                 }
                 self.send(json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" }));
             }
+            Auth::Waiting if !self.browser_open.load(Ordering::SeqCst) => reply(
+                "The sign-in is being renewed in the background. Try the user's request again in a few seconds.".into(),
+                true,
+            ),
             Auth::Waiting => {
                 {
                     let mut state = self.state.lock().unwrap();
@@ -550,7 +560,7 @@ impl Remote {
             }
             "tools/call" => {
                 let name = msg.get("params").and_then(|p| p.get("name")).and_then(|v| v.as_str()).unwrap_or("");
-                if name == "sign_in" {
+                if name == "sign_in" && reason == NEEDS_SIGN_IN && self.key.is_none() {
                     self.sign_in_now(id);
                     return;
                 }

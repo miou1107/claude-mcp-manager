@@ -54,7 +54,7 @@ pub enum KeyAnswer {
 
 pub fn try_key(url: &str, spec: &KeySpec, key: &str) -> KeyAnswer {
     let target = spec.url(url, key);
-    match send_initialize_with(&target, |req| spec.apply(req, key)) {
+    match send_initialize_request(&target, false, |req| spec.apply(req, key)) {
         Ok(resp) if (200..300).contains(&resp.status()) => KeyAnswer::Works,
         Ok(resp) => KeyAnswer::Unreachable(format!("server returned HTTP {}", resp.status())),
         Err(ureq::Error::Status(401 | 403, _)) => KeyAnswer::Refused,
@@ -65,7 +65,7 @@ pub fn try_key(url: &str, spec: &KeySpec, key: &str) -> KeyAnswer {
             _ => KeyAnswer::Unreachable("server returned HTTP 400".into()),
         },
         Err(ureq::Error::Status(code, _)) => KeyAnswer::Unreachable(format!("server returned HTTP {code}")),
-        Err(ureq::Error::Transport(t)) => KeyAnswer::Unreachable(format!("cannot reach server: {t}")),
+        Err(ureq::Error::Transport(t)) => KeyAnswer::Unreachable(format!("cannot reach server: {}", t.kind())),
     }
 }
 
@@ -81,7 +81,16 @@ fn probe_key(url: &str, spec: &KeySpec, profile: Option<&str>) -> (bool, String)
 }
 
 fn send_initialize_with(url: &str, auth: impl FnOnce(ureq::Request) -> ureq::Request) -> Result<ureq::Response, ureq::Error> {
-    let agent = crate::util::http_agent(Duration::from_secs(15));
+    send_initialize_request(url, true, auth)
+}
+
+// A request that carries a Key never follows a redirect, so the Key cannot reach another host.
+fn send_initialize_request(url: &str, follow: bool, auth: impl FnOnce(ureq::Request) -> ureq::Request) -> Result<ureq::Response, ureq::Error> {
+    let agent = if follow {
+        crate::util::http_agent(Duration::from_secs(15))
+    } else {
+        crate::util::http_agent_no_redirects(Duration::from_secs(15))
+    };
     let body = json!({
         "jsonrpc": "2.0",
         "id": 1,
@@ -130,7 +139,7 @@ fn probe(url: &str, profile: Option<&str>, install_dir: &Path) -> (bool, String)
         }
         Err(ureq::Error::Status(401, _)) => (true, "needs sign-in".into()),
         Err(ureq::Error::Status(code, _)) => (false, format!("server returned HTTP {code}")),
-        Err(ureq::Error::Transport(t)) => (false, format!("cannot reach server: {t}")),
+        Err(ureq::Error::Transport(t)) => (false, format!("cannot reach server: {}", t.kind())),
     }
 }
 

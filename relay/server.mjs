@@ -4,6 +4,7 @@
 // Environment:
 //   GITHUB_TOKEN  fine-grained token with Issues: read and write on REPO (required)
 //   REPO          owner/name of the repository that receives the issues (required)
+//   ASSIGNEES     GitHub logins the issues are assigned to, comma-separated; default the owner of REPO
 //   PORT          listen port, default 8787
 //   HOST          listen address, default 127.0.0.1 (the container sets 0.0.0.0)
 //   TRUST_PROXY   "1" when a reverse proxy sets X-Forwarded-For
@@ -50,38 +51,78 @@ const cell = (v, max) =>
     .replace(/[\\|`*_[\]<>#]/g, (c) => `\\${c}`)
     .replace(/@/g, "@​");
 
-export function issueFor(r) {
+// Self-check results as one table row per check, so the failing server stands out.
+function checkRows(checks) {
+  const rows = [];
+  if (!checks || typeof checks !== "object") return rows;
+  for (const [profile, list] of Object.entries(checks).slice(0, 20)) {
+    for (const c of Array.isArray(list) ? list.slice(0, 50) : []) {
+      rows.push(`| ${cell(profile, 60)} | ${cell(c.name, 80)} | ${cell(c.state || (c.ok ? "ok" : "error"), 20)} | ${cell(c.status, 200)} |`);
+    }
+  }
+  return rows;
+}
+
+// Who the issue is assigned to: ASSIGNEES (comma-separated GitHub logins), or else the owner of REPO.
+export function assignees(env = process.env) {
+  const list = String(env.ASSIGNEES || String(env.REPO || "").split("/")[0] || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => /^[A-Za-z0-9-]{1,39}$/.test(s));
+  return list.slice(0, 10);
+}
+
+const details = (summary, text) => ["<details><summary>" + summary + "</summary>", "", fence(text), "", "</details>"].join("\n");
+
+export function issueFor(r, env = process.env) {
   const app = r.app || {};
   const message = str(r.message, 4000).trim();
   const firstLine = message.split("\n")[0].slice(0, 60);
-  const title = `[回報] v${str(app.version, 20)} ${str(app.os, 20)}: ${firstLine}`;
+  const title = `[Report] v${str(app.version, 20)} ${str(app.os, 20)}: ${firstLine}`;
   const profiles = Array.isArray(r.profiles) ? r.profiles.slice(0, 20) : [];
   const rows = profiles.map((p) => {
     const entries = Array.isArray(p.entries)
-      ? p.entries.slice(0, 50).map((e) => `${cell(e.name, 80)} (${cell(e.type, 10)})`).join("、") || "無"
-      : `無法讀取：${cell(p.error, 40)}`;
-    return `| ${cell(p.name, 60)} | ${cell(p.accountDomain, 80) || "未登入"} | ${entries} |`;
+      ? p.entries.slice(0, 50).map((e) => `${cell(e.name, 80)} (${cell(e.type, 10)}${e.key ? ", Key: " + cell(e.key, 40) : ""})`).join(", ") || "none"
+      : `cannot read config: ${cell(p.error, 40)}`;
+    return `| ${cell(p.name, 60)} | ${cell(p.accountDomain, 80) || "not signed in"} | ${entries} |`;
   });
+  const checks = checkRows(r.checks);
   const head = [
-    "## 使用者描述",
-    fence(message || "（空白）"),
-    "## 環境",
-    `- 版本：v${str(app.version, 20)}`,
-    `- 作業系統：${str(app.os, 20)} ${str(app.osVersion, 40)}（${str(app.arch, 20)}）`,
-    "## 已安裝的 MCP",
-    "| Claude 設定檔 | 帳號網域 | MCP |",
+    "## What the user wrote",
+    fence(message || "(empty)"),
+    "## Environment",
+    `- App version: v${str(app.version, 20)}`,
+    `- OS: ${str(app.os, 20)} ${str(app.osVersion, 40)} (${str(app.arch, 20)})`,
+    `- Reported at: ${str(r.reportedAt, 40) || "unknown"} (UTC)`,
+    "## Installed MCP servers",
+    "| Claude profile | Account domain | MCP servers |",
     "|---|---|---|",
-    ...rows,
-    "## 自檢結果",
-    fence(JSON.stringify(r.checks ?? {}, null, 2).slice(0, 20_000)),
+    ...(rows.length ? rows : ["| none | | |"]),
+    "## Self-check",
+    "| Claude profile | Check | State | Detail |",
+    "|---|---|---|---|",
+    ...(checks.length ? checks : ["| none | | | |"]),
   ].join("\n");
-  // The log is the only part that can be long; keep its newest lines and drop the oldest.
-  const wrapper = 200;
-  const room = Math.max(0, MAX_ISSUE_BODY - head.length - wrapper);
+  // The logs are the only parts that can be long; each keeps its newest lines and drops the oldest.
+  const claudeLogs = (Array.isArray(r.claudeLogs) ? r.claudeLogs.slice(0, 30) : [])
+    .map((l) => ({ label: `${str(l.profile, 60)} / ${str(l.server, 80)}`, text: String(l.log ?? "") }));
   const log = String(r.log ?? "");
-  const kept = log.length > room ? log.slice(log.length - room) : log;
-  const body = [head, "<details><summary>錯誤紀錄</summary>", "", fence(kept), "", "</details>"].join("\n");
-  return { title, body, labels: ["user-report"] };
+  const wrapper = 400 + claudeLogs.length * 200;
+  let room = Math.max(0, MAX_ISSUE_BODY - head.length - wrapper);
+  const claudeTotal = claudeLogs.reduce((n, l) => n + l.text.length, 0);
+  // Split the room by size: the manager log gets at least half when both are long.
+  const claudeRoom = Math.min(claudeTotal, Math.max(room - log.length, Math.floor(room / 2)));
+  const logRoom = room - claudeRoom;
+  const keep = (text, max) => (text.length > max ? text.slice(text.length - max) : text);
+  const parts = [head, "## Logs", details("Manager and bridge log (newest last)", keep(log, logRoom) || "(empty)")];
+  let left = claudeRoom;
+  for (const l of claudeLogs) {
+    const share = Math.floor(left / Math.max(1, claudeLogs.length - claudeLogs.indexOf(l)));
+    const text = keep(l.text, share);
+    left -= text.length;
+    parts.push(details(`Claude's log for ${cell(l.label, 150)} (newest last)`, text || "(empty)"));
+  }
+  return { title, body: parts.join("\n"), labels: ["user-report"], assignees: assignees(env) };
 }
 
 async function fileIssue(issue) {

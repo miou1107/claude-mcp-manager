@@ -112,8 +112,8 @@ fn start_sign_in(ctx: &Ctx, profile: &str, name: &str) -> Resp {
 
 // Saves an API key the person pasted, after trying it on the server: a key the server refuses is
 // not saved, so the dialog can say so at once.
-fn save_key(ctx: &Ctx, profile: &str, name: &str, key: &str) -> Resp {
-    let Some((_, entry)) = find_entry(profile, name, &ctx.exe) else {
+fn save_key(exe: &std::path::Path, profile: &str, name: &str, key: &str) -> Resp {
+    let Some((_, entry)) = find_entry(profile, name, exe) else {
         return json_resp(400, &json!({ "error": "unknown_entry" }));
     };
     let Some(spec) = entry.key.as_deref().and_then(crate::apikey::KeySpec::parse) else {
@@ -385,6 +385,15 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
 
     // Sending a report can take up to 30 seconds; it answers from its own thread so the page and its
     // heartbeat keep working meanwhile.
+    // Checking a Key can take two requests of up to 15 seconds each; the page keeps working meanwhile.
+    if path == "/api/key" && method == Method::Post {
+        let exe = ctx.exe.clone();
+        let (profile, name, key) = (s(&parsed, "profile"), s(&parsed, "name"), s(&parsed, "key"));
+        std::thread::spawn(move || {
+            let _ = req.respond(save_key(&exe, &profile, &name, &key));
+        });
+        return;
+    }
     if path == "/api/report" && method == Method::Post {
         let (exe, checks, message) = (ctx.exe.clone(), ctx.checks.clone(), s(&parsed, "message"));
         std::thread::spawn(move || {
@@ -446,7 +455,6 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
             }
         }
         ("/api/signin", Method::Post) => start_sign_in(ctx, &s(&parsed, "profile"), &s(&parsed, "name")),
-        ("/api/key", Method::Post) => save_key(ctx, &s(&parsed, "profile"), &s(&parsed, "name"), &s(&parsed, "key")),
         ("/api/restart", Method::Post) => {
             let r = claude_app::restart_with_newest();
             crate::util::log("manager", &format!("restart Claude from page: {r}"));

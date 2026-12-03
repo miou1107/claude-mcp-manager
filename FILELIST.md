@@ -21,7 +21,7 @@
 | `src/version.js` | Running version (baked in at build time) |
 | `src/util.js` | Logging to stderr, private file writes, opening the browser |
 | `test/*.test.js` | Tests (`npm test`) |
-| `relay/server.mjs`, `relay/Dockerfile`, `relay/compose.yaml` | Problem-report relay: receives reports from the page and files them as GitHub issues with the maintainer's token |
+| `relay/server.mjs`, `relay/Dockerfile`, `relay/compose.yaml` | Problem-report relay: receives reports from the page and files them as English GitHub issues, assigned to the maintainer, with the maintainer's token |
 | `test/fixtures/` | Fake remote MCP servers (including one with a local-file tool), fake OAuth server, fake browser, LevelDB file writer |
 | `scripts/build.mjs` | Builds `dist/`: macOS `.app` zip, Windows `.exe`, `SHA256SUMS` |
 | `scripts/release.mjs` | Signs and publishes a GitHub Release |
@@ -73,7 +73,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/version.rs` | Running version (from Cargo.toml at build time) |
 | `rust/util.rs` | Logging to stderr and to `logs/` in the install folder, private file writes, opening the browser, HTTPS agent (OS TLS) |
 | `rust/notice.rs` | The "Installed" window shown once after self-install (macOS dialog, Windows message box) |
-| `rust/report.rs` | Builds a problem report (message, versions, servers, self-check, log tail) and posts it to the relay |
+| `rust/report.rs` | Builds a problem report (message, versions, servers, self-check, log tail, the end of Claude's own log for each server without the messages) and posts it to the relay |
 | `.cargo/config.toml` | Windows-GNU build flags |
 | `.github/workflows/ci.yml` | Builds and tests on Windows, macOS and Linux; uploads each binary |
 | `.github/workflows/release.yml` | On a `v*` tag, builds the binaries, packages the macOS `.app`, and opens a draft release with `SHA256SUMS` |
