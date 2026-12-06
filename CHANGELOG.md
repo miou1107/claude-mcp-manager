@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Files dragged into Claude are found**: when someone dragged a quote into Claude and asked to check it, the tool answered "File not found", because Claude names a dragged file after its own copy, such as `/mnt/user-data/uploads/a40db368-quote.xlsx`, and no such file is on the computer. When the name Claude gives is not found, the manager now drops Claude's folder and the 8-character prefix and looks up `quote.xlsx` in Downloads, Desktop and Documents. If more than one of those folders has a file with that name, the most recently changed one is sent, and the log says which. A file dragged in from another folder still needs its full path.
+
 ## [1.0.4] - 2026-12-06
 
 - **Anonymous install count**: GitHub's download count also counts every automatic update and every test install, so it could not say how many computers use the manager. Now, on the first open of each day, the manager sends the maintainer's relay a random install ID, the app version and the operating system; the maintainer's private stats page shows how many computers were ever counted and how many opened the manager in the last 7 days. Nothing else is sent, and the relay keeps no IP address. A `no-count` file in the install folder, or `CMM_NO_COUNT=1`, turns it off; the home pages and the README now say so. Counting starts with this version.
