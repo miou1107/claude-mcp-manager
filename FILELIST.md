@@ -21,7 +21,7 @@
 | `src/version.js` | Running version (baked in at build time) |
 | `src/util.js` | Logging to stderr, private file writes, opening the browser |
 | `test/*.test.js` | Tests (`npm test`) |
-| `relay/server.mjs`, `relay/Dockerfile`, `relay/compose.yaml` | Problem-report relay: receives reports from the page and files them as English GitHub issues, assigned to the maintainer, with the maintainer's token; stores attached screenshots in the reports repository |
+| `relay/server.mjs`, `relay/Dockerfile`, `relay/compose.yaml` | Problem-report relay: receives reports from the page and files them as English GitHub issues, assigned to the maintainer, with the maintainer's token; stores attached screenshots in the reports repository; keeps the anonymous install count and shows it on a private stats page |
 | `test/fixtures/` | Fake remote MCP servers (including one with a local-file tool), fake OAuth server, fake browser, LevelDB file writer |
 | `scripts/build.mjs` | Builds `dist/`: macOS `.app` zip, Windows `.exe`, `SHA256SUMS` |
 | `scripts/release.mjs` | Signs and publishes a GitHub Release |
@@ -45,7 +45,7 @@
 | `docs/assets/` | Homepage logo and screenshots (fake sample data) |
 | `docs/install.sh`, `docs/install.ps1` | One-line installers for macOS and Windows, served from GitHub Pages; CI runs both against the latest release |
 | `docs/.nojekyll` | Tells GitHub Pages to serve the folder as plain files |
-| `openspec/` | OpenSpec changes `add-mcp-manager`, `show-profile-account`, `add-update-button`, `add-local-file-params`, `add-sign-in-tags-and-api-keys`, `add-report-screenshots`: proposals, specs, tasks |
+| `openspec/` | OpenSpec changes `add-mcp-manager`, `show-profile-account`, `add-update-button`, `add-local-file-params`, `add-sign-in-tags-and-api-keys`, `add-report-screenshots`, `add-install-count`: proposals, specs, tasks |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | Documentation and license |
 
 ## Rust rewrite (`rust/`, in progress)
@@ -64,6 +64,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/account.rs` | Sign-in email of a Claude profile, read from its Local Storage, then IndexedDB |
 | `rust/leveldb.rs` | Read-only LevelDB reader (log and snappy-compressed table files) |
 | `rust/config.rs` | Read, add, edit, delete `mcpServers` entries, preserving other text; where an entry's Key goes (`--key=`); backups |
+| `rust/count.rs` | Anonymous install count: random install ID, once a day on the first open, turned off by `CMM_NO_COUNT` or a `no-count` file |
 | `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows; hides helper windows on Windows |
 | `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE); answers Claude while a browser sign-in is still open and brings the tools in when it finishes; opens the sign-in page only through a `sign_in` tool Claude calls after asking; renews a sign-in before it ends; sends the server's Key |
 | `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) and the public third-party list, including where a server's Key goes and its category |

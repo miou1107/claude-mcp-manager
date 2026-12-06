@@ -274,6 +274,9 @@ pub fn run_manager() {
         });
     }
 
+    // Anonymous install count, once a day; see count.rs for what is sent and how to turn it off.
+    std::thread::spawn(crate::count::run_daily);
+
     let ctx_update = update.clone();
     let ctx = server::Ctx {
         token,
