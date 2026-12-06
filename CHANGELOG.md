@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-06
+
 - **Anonymous install count**: GitHub's download count also counts every automatic update and every test install, so it could not say how many computers use the manager. Now, on the first open of each day, the manager sends the maintainer's relay a random install ID, the app version and the operating system; the maintainer's private stats page shows how many computers were ever counted and how many opened the manager in the last 7 days. Nothing else is sent, and the relay keeps no IP address. A `no-count` file in the install folder, or `CMM_NO_COUNT=1`, turns it off; the home pages and the README now say so. Counting starts with this version.
 
 ## [1.0.3] - 2026-12-04
