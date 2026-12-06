@@ -16,6 +16,7 @@
 //   STATS_KEY     secret for GET /stats?key=…; without it the count page does not exist
 //   PING_PER_IP_HOUR  pings one address may send per hour, default 30
 //   MAX_INSTALLS  computers the count keeps at most, default 50000
+//   NEW_INSTALLS_PER_DAY  new computers the count takes in one day, default 2000
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,11 +28,14 @@ const MAX_SHOTS = 3;
 const MAX_SHOT_BYTES = 4 * 1024 * 1024;
 // GitHub refuses issue bodies over 65,536 characters; keep a margin for the headings.
 const MAX_ISSUE_BODY = 60_000;
+// A setting that is missing or not a positive number falls back to its default, so a typo never
+// turns a limit off.
+const num = (name, dflt) => { const n = Number(process.env[name]); return Number.isFinite(n) && n > 0 ? n : dflt; };
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
-const PER_IP_HOUR = Number(process.env.PER_IP_HOUR || 5);
-const PER_DAY = Number(process.env.PER_DAY || 100);
-const SHOT_BYTES_PER_DAY = Number(process.env.SHOT_MB_PER_DAY || 200) * 1024 * 1024;
+const PER_IP_HOUR = num("PER_IP_HOUR", 5);
+const PER_DAY = num("PER_DAY", 100);
+const SHOT_BYTES_PER_DAY = num("SHOT_MB_PER_DAY", 200) * 1024 * 1024;
 // Reports read at the same time: each can hold up to 19 MB while it is parsed.
 const MAX_IN_FLIGHT = 3;
 let inFlight = 0;
@@ -55,14 +59,34 @@ export function resetLimits() { hits.clear(); pingHits.clear(); day = { start: D
 // ---- Anonymous install count ----
 // Each manager sends a random install ID once a day. Only a hash of the ID is kept, with the first
 // and last day it was seen, its version and its OS. No IP address is stored.
-const PING_PER_IP_HOUR = Number(process.env.PING_PER_IP_HOUR || 30);
-const MAX_INSTALLS = Number(process.env.MAX_INSTALLS || 50_000);
+const PING_PER_IP_HOUR = num("PING_PER_IP_HOUR", 30);
+const MAX_INSTALLS = num("MAX_INSTALLS", 50_000);
+const NEW_PER_DAY = num("NEW_INSTALLS_PER_DAY", 2_000); // new computers the count takes in one day
+const KEEP_DAYS = 90; // when the count is full, computers not seen for this long make room
 const MAX_PING_BODY = 2048;
 const pingHits = new Map(); // ip -> timestamps in the last hour; kept in memory only
 const ID_RE = /^[0-9a-f]{32}$/;
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 
+// IPv6 users get a whole /64 from their provider, so the limit applies to the /64, not one address.
+export function pingSource(ip) {
+  const a = String(ip || "");
+  if (!a.includes(":") || a.includes(".")) return a;
+  const full = a.includes("::")
+    ? (() => { const [h, t] = a.split("::"); const hs = h ? h.split(":") : [], ts = t ? t.split(":") : []; return [...hs, ...Array(8 - hs.length - ts.length).fill("0"), ...ts]; })()
+    : a.split(":");
+  return full.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+let lastSweep = 0;
 export function allowPing(ip, now = Date.now()) {
+  // Forget addresses with nothing in the last hour, so the table cannot grow without end.
+  if (now - lastSweep > 600_000 || pingHits.size > 20_000) {
+    lastSweep = now;
+    for (const [k, ts] of pingHits) if (!ts.some((t) => now - t < 3_600_000)) pingHits.delete(k);
+    if (pingHits.size > 20_000) pingHits.clear();
+  }
+  ip = pingSource(ip);
   const recent = (pingHits.get(ip) || []).filter((t) => now - t < 3_600_000);
   if (recent.length >= PING_PER_IP_HOUR) { pingHits.set(ip, recent); return false; }
   recent.push(now);
@@ -70,13 +94,26 @@ export function allowPing(ip, now = Date.now()) {
   return true;
 }
 
-export function makeStore(dir, max = MAX_INSTALLS) {
+export function makeStore(dir, max = MAX_INSTALLS, newPerDay = NEW_PER_DAY) {
   const file = path.join(dir, "installs.json");
   let installs = {};
-  try {
-    const data = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (data && typeof data.installs === "object" && data.installs && !Array.isArray(data.installs)) installs = data.installs;
-  } catch { /* missing or unreadable: start empty */ }
+  let text = null;
+  try { text = fs.readFileSync(file, "utf8"); } catch { /* no count yet */ }
+  if (text !== null) {
+    try {
+      const data = JSON.parse(text);
+      if (!data || typeof data.installs !== "object" || !data.installs || Array.isArray(data.installs)) throw new Error("no installs");
+      for (const [k, r] of Object.entries(data.installs)) {
+        if (r && typeof r.last === "string" && typeof r.first === "string") installs[k] = r;
+      }
+    } catch (e) {
+      // Keep the unreadable file beside the new one instead of writing over it.
+      const aside = `${file}.bad-${Date.now()}`;
+      try { fs.renameSync(file, aside); } catch { /* ignore */ }
+      console.error(`count file unreadable (${e.message}); kept as ${aside}`);
+    }
+  }
+  let today = { day: "", added: 0 };
   let timer = null;
   const save = () => {
     if (timer) { clearTimeout(timer); timer = null; }
@@ -95,7 +132,17 @@ export function makeStore(dir, max = MAX_INSTALLS) {
     ping(id, version, osName, now = Date.now()) {
       if (typeof id !== "string" || !ID_RE.test(id)) return false;
       const key = crypto.createHash("sha256").update(id).digest("hex");
-      if (!installs[key] && Object.keys(installs).length >= max) return false;
+      const d0 = dayOf(now);
+      if (!installs[key]) {
+        if (today.day !== d0) today = { day: d0, added: 0 };
+        if (today.added >= newPerDay) return false;
+        if (Object.keys(installs).length >= max) {
+          const old = dayOf(now - KEEP_DAYS * 86_400_000);
+          for (const [k, r] of Object.entries(installs)) if (r.last < old) delete installs[k];
+          if (Object.keys(installs).length >= max) return false;
+        }
+        today.added += 1;
+      }
       const v = /^[0-9A-Za-z.+-]{1,20}$/.test(String(version ?? "")) ? String(version) : "unknown";
       const o = ["macos", "windows", "linux"].includes(osName) ? osName : "other";
       const d = dayOf(now);
@@ -346,7 +393,8 @@ function ping(req, res, ip, counts) {
 
 export function handler(file = fileIssue, store = storeScreenshot, maxBody = MAX_BODY, counts = null) {
   return (req, res) => {
-    const url = new URL(req.url || "/", "http://relay");
+    let url;
+    try { url = new URL(req.url || "/", "http://relay"); } catch { return send(res, 400, { error: "bad_request" }); }
     if (req.method === "GET" && url.pathname === "/stats") {
       const key = process.env.STATS_KEY;
       if (!key || !sameKey(url.searchParams.get("key") || "", key)) return send(res, 404, { error: "not_found" });

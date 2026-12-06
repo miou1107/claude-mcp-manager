@@ -36,8 +36,24 @@ pub fn install_id(dir: &Path) -> Option<String> {
     getrandom::getrandom(&mut bytes).ok()?;
     let id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
     std::fs::create_dir_all(dir).ok()?;
-    util::write_private(&path, &id).ok()?;
-    Some(id)
+    // Two managers opened at once must end up with one ID: only the first may create the file.
+    if path.exists() {
+        // A damaged file: replace it.
+        let _ = std::fs::remove_file(&path);
+    }
+    use std::io::Write;
+    match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+        Ok(mut f) => {
+            f.write_all(id.as_bytes()).ok()?;
+            Some(id)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            let other = std::fs::read_to_string(&path).ok()?;
+            let other = other.trim();
+            valid_id(other).then(|| other.to_string())
+        }
+        Err(_) => None,
+    }
 }
 
 pub fn turned_off(dir: &Path) -> bool {

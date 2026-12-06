@@ -235,8 +235,9 @@ still filed and says why the screenshots are missing.
 The relay also keeps the install count in `DATA_DIR/installs.json` (default `./data`; `/data` on a
 Docker volume in `compose.yaml`). Set `STATS_KEY` to a long random string to see it at
 `/stats?key=<STATS_KEY>` behind the same proxy; without `STATS_KEY` that page does not exist.
-`PING_PER_IP_HOUR` (default 30) and `MAX_INSTALLS` (default 50000) bound what one address and the whole
-count can add.
+`PING_PER_IP_HOUR` (default 30, counted per /64 for IPv6), `NEW_INSTALLS_PER_DAY` (default 2000) and
+`MAX_INSTALLS` (default 50000) bound what one address, one day and the whole count can add; a full count
+makes room by dropping computers not seen for 90 days.
 Update the relay before releasing an app version that sends screenshots: a relay older than 0.1.19
 refuses a report with screenshots as too large.
 
