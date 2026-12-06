@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- **Files dragged into Claude are found**: when someone dragged a quote into Claude and asked to check it, the tool answered "File not found", because Claude names a dragged file after its own copy, such as `/mnt/user-data/uploads/a40db368-quote.xlsx`, and no such file is on the computer. When the name Claude gives is not found, the manager now drops Claude's folder and the 8-character prefix and looks up `quote.xlsx` in Downloads, Desktop and Documents. A file dragged in from another folder still needs its full path.
+- **Files dragged into Claude are found**: when someone dragged a quote into Claude and asked to check it, the tool answered "File not found", because Claude names a dragged file after its own copy, such as `/mnt/user-data/uploads/a40db368-quote.xlsx`, and no such file is on the computer. When the name Claude gives is not found, the manager now drops Claude's folder and the 8-character prefix and looks up `quote.xlsx` in Downloads, Desktop and Documents. If more than one of those folders has a file with that name, the most recently changed one is sent, and the log says which. A file dragged in from another folder still needs its full path.
 
 ## [1.0.4] - 2026-12-06
 

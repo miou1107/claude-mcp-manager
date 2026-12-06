@@ -151,7 +151,8 @@ name keeps its name:
   and Documents, in that order.
 - A file the user drags into Claude reaches the tool under Claude's name for it, such as
   `/mnt/user-data/uploads/a40db368-quote.xlsx`. When that name is not found, the bridge looks up the
-  original name, `quote.xlsx`, in Downloads, Desktop and Documents.
+  original name, `quote.xlsx`, in Downloads, Desktop and Documents, and sends the most recently
+  changed one if more than one folder has it.
 - Because the server decides which parameters are marked, the bridge never reads a file in a folder
   whose name starts with a dot, such as `~/.ssh`, judged after following links, and never looks up a network path typed as
   `\\server\share`.

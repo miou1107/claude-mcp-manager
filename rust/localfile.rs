@@ -156,19 +156,33 @@ fn resolve_as_given(input: &str, home: &Path, roots: &[PathBuf]) -> Option<PathB
     candidates.into_iter().find(|p| p.is_file())
 }
 
+// A plain file name that cannot leave the folder it is joined to: no separators, no `.` or `..`,
+// and no `:` (on Windows `C:name` would point at another drive's current folder).
+fn plain_name(n: &str) -> bool {
+    !n.is_empty() && n != "." && n != ".." && !n.contains([':', '/', '\\'])
+}
+
 fn resolve_upload(input: &str, roots: &[PathBuf]) -> Option<PathBuf> {
     let name = input.rsplit(['/', '\\']).next()?;
-    let stripped = without_upload_prefix(name);
-    let names: Vec<&str> = if input.starts_with(CLAUDE_UPLOADS) {
-        stripped.into_iter().chain(std::iter::once(name)).collect()
-    } else {
-        stripped.into_iter().collect()
-    };
-    names
-        .into_iter()
-        .filter(|n| !n.is_empty() && *n != "." && *n != "..")
-        .flat_map(|n| roots.iter().map(move |r| r.join(n)))
-        .find(|p| p.is_file())
+    // A name in Claude's upload folder is tried as it is first, in case the file really has a
+    // prefix like `0badcafe-`; a name given anywhere else was already tried as it is.
+    let mut names: Vec<&str> = Vec::new();
+    if input.starts_with(CLAUDE_UPLOADS) {
+        names.push(name);
+    }
+    names.extend(without_upload_prefix(name));
+    for n in names.into_iter().filter(|n| plain_name(n)) {
+        let found: Vec<PathBuf> = roots.iter().map(|r| r.join(n)).filter(|p| p.is_file()).collect();
+        // The same name in more than one folder: the user most likely dragged in the newest one.
+        let newest = found
+            .into_iter()
+            .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
+        if let Some(p) = newest {
+            eprintln!("[claude-mcp-manager bridge] {name} is the file dragged into Claude; sending {}", p.display());
+            return Some(p);
+        }
+    }
+    None
 }
 
 // The real location of `path`, after following links, unless a folder on the way starts with a dot.
@@ -327,6 +341,38 @@ mod tests {
         std::fs::create_dir_all(home.join("Downloads").join("uploads")).unwrap();
         std::fs::write(home.join("Downloads").join("uploads").join("deep.xlsx"), b"d").unwrap();
         assert_eq!(resolve("/mnt/user-data/uploads/deep.xlsx", &home, &roots), None);
+        // Names that could point outside the folders are never looked up.
+        std::fs::write(home.join("secret.pdf"), b"s").unwrap();
+        for p in ["a40db368-..", "/mnt/user-data/uploads/..", "/mnt/user-data/uploads/a40db368-.", "a40db368-C:secret.pdf"] {
+            assert_eq!(resolve(p, &home, &roots), None, "{p}");
+        }
+        // A name whose first 8 bytes are not whole characters is left alone, without a panic.
+        assert_eq!(resolve("ééééx-quote.xlsx", &home, &roots), None);
+    }
+
+    #[test]
+    fn a_dragged_name_in_claudes_folder_is_tried_as_it_is_first() {
+        let home = tmp_home();
+        let roots = roots_of(&home);
+        std::fs::write(home.join("Downloads").join("report.pdf"), b"a").unwrap();
+        std::fs::write(home.join("Desktop").join("0badcafe-report.pdf"), b"b").unwrap();
+        assert_eq!(
+            resolve("/mnt/user-data/uploads/0badcafe-report.pdf", &home, &roots),
+            Some(home.join("Desktop").join("0badcafe-report.pdf"))
+        );
+    }
+
+    #[test]
+    fn the_newest_copy_is_sent_when_several_folders_have_the_dragged_name() {
+        let home = tmp_home();
+        let roots = roots_of(&home);
+        let old = home.join("Downloads").join("quote.xlsx");
+        let new = home.join("Desktop").join("quote.xlsx");
+        std::fs::write(&old, b"old").unwrap();
+        std::fs::write(&new, b"new").unwrap();
+        let earlier = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        std::fs::File::options().write(true).open(&old).unwrap().set_modified(earlier).unwrap();
+        assert_eq!(resolve("/mnt/user-data/uploads/a40db368-quote.xlsx", &home, &roots), Some(new));
     }
 
     #[test]
