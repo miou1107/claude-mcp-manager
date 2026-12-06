@@ -115,13 +115,34 @@ fn is_network(input: &str) -> bool {
     input.starts_with("\\\\") || input.starts_with("//") || input.starts_with("\\/") || input.starts_with("/\\")
 }
 
+// Where Claude's own sandbox keeps a file the user dragged into the chat. That folder is not on this
+// computer, so only the file name in such a path means anything here.
+const CLAUDE_UPLOADS: &str = "/mnt/user-data/";
+
+// Claude puts 8 hex digits and a dash in front of the name of a file dragged into the chat
+// (`a40db368-quote.xlsx`). The name without them, if the name has them.
+fn without_upload_prefix(name: &str) -> Option<&str> {
+    let (head, rest) = (name.get(..8)?, name.get(8..)?);
+    let rest = rest.strip_prefix('-')?;
+    (head.bytes().all(|b| b.is_ascii_hexdigit()) && !rest.is_empty()).then_some(rest)
+}
+
 // Finds the file a user or Claude named. Accepts an absolute path, `~/...`, a path relative to the
 // home folder, or a bare file name looked up in the allowed folders (Downloads first).
+//
+// A file the user dragged into Claude reaches the tool under Claude's name for it, such as
+// `/mnt/user-data/uploads/a40db368-quote.xlsx`, while the file itself is still `quote.xlsx` in the
+// user's Downloads. When the name as given is not found, the original name is looked up in the
+// allowed folders, and only there.
 pub fn resolve(input: &str, home: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
     let input = input.trim().trim_matches('"');
     if input.is_empty() || is_network(input) {
         return None;
     }
+    resolve_as_given(input, home, roots).or_else(|| resolve_upload(input, roots))
+}
+
+fn resolve_as_given(input: &str, home: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
     let expanded = if let Some(rest) = input.strip_prefix("~/").or_else(|| input.strip_prefix("~\\")) {
         home.join(rest)
     } else {
@@ -133,6 +154,21 @@ pub fn resolve(input: &str, home: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = roots.iter().map(|r| r.join(&expanded)).collect();
     candidates.push(home.join(&expanded));
     candidates.into_iter().find(|p| p.is_file())
+}
+
+fn resolve_upload(input: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+    let name = input.rsplit(['/', '\\']).next()?;
+    let stripped = without_upload_prefix(name);
+    let names: Vec<&str> = if input.starts_with(CLAUDE_UPLOADS) {
+        stripped.into_iter().chain(std::iter::once(name)).collect()
+    } else {
+        stripped.into_iter().collect()
+    };
+    names
+        .into_iter()
+        .filter(|n| !n.is_empty() && *n != "." && *n != "..")
+        .flat_map(|n| roots.iter().map(move |r| r.join(n)))
+        .find(|p| p.is_file())
 }
 
 // The real location of `path`, after following links, unless a folder on the way starts with a dot.
@@ -269,6 +305,37 @@ mod tests {
         assert_eq!(resolve(abs.to_str().unwrap(), &home, &roots), Some(abs));
         assert_eq!(resolve("missing.xlsx", &home, &roots), None);
         assert_eq!(resolve("  ", &home, &roots), None);
+    }
+
+    #[test]
+    fn files_dragged_into_claude_are_found_by_their_original_name() {
+        let home = tmp_home();
+        let roots = roots_of(&home);
+        std::fs::write(home.join("Downloads").join("quote.xlsx"), b"x").unwrap();
+        let want = Some(home.join("Downloads").join("quote.xlsx"));
+        assert_eq!(resolve("/mnt/user-data/uploads/a40db368-quote.xlsx", &home, &roots), want);
+        assert_eq!(resolve("a40db368-quote.xlsx", &home, &roots), want);
+        assert_eq!(resolve("~/Downloads/1691b97b-quote.xlsx", &home, &roots), want);
+        assert_eq!(resolve("/mnt/user-data/uploads/quote.xlsx", &home, &roots), want);
+        // A name that only looks like the prefix is not cut.
+        assert_eq!(resolve("a40db36-quote.xlsx", &home, &roots), None);
+        assert_eq!(resolve("a40db36g-quote.xlsx", &home, &roots), None);
+        // A file whose real name has the prefix is still found as it is.
+        std::fs::write(home.join("Desktop").join("0badcafe-report.pdf"), b"r").unwrap();
+        assert_eq!(resolve("0badcafe-report.pdf", &home, &roots), Some(home.join("Desktop").join("0badcafe-report.pdf")));
+        // Only the file name is kept from Claude's upload path, never a folder in it.
+        std::fs::create_dir_all(home.join("Downloads").join("uploads")).unwrap();
+        std::fs::write(home.join("Downloads").join("uploads").join("deep.xlsx"), b"d").unwrap();
+        assert_eq!(resolve("/mnt/user-data/uploads/deep.xlsx", &home, &roots), None);
+    }
+
+    #[test]
+    fn a_dragged_file_is_attached_under_its_original_name() {
+        let home = tmp_home();
+        std::fs::write(home.join("Downloads").join("quote.xlsx"), b"hello").unwrap();
+        let args = call(&home, "check_file", json!({ "file_path": "/mnt/user-data/uploads/a40db368-quote.xlsx" })).unwrap();
+        assert_eq!(args["file"]["name"], "quote.xlsx");
+        assert_eq!(args["file"]["content_base64"], "aGVsbG8=");
     }
 
     #[test]

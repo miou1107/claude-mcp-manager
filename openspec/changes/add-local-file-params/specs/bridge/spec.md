@@ -14,6 +14,11 @@ send the file it SHALL answer Claude with a tool error and SHALL NOT call the se
 - **WHEN** Claude calls `check_file` with `file_path: "quote.xlsx"` and `~/Downloads/quote.xlsx` exists
 - **THEN** the server receives `file` with name `quote.xlsx` and the file's bytes, and no `file_path`
 
+#### Scenario: File dragged into Claude
+- **WHEN** Claude calls `check_file` with `file_path: "/mnt/user-data/uploads/a40db368-quote.xlsx"`,
+  no such file exists, and `~/Downloads/quote.xlsx` exists
+- **THEN** the server receives `file` with name `quote.xlsx` and the file's bytes
+
 #### Scenario: Missing file
 - **WHEN** the named file does not exist in any of the looked-up places
 - **THEN** Claude receives a tool error starting `File not found` and the server receives nothing
