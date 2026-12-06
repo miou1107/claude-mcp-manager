@@ -280,6 +280,8 @@ Claude MCP Manager 讓 Claude 桌面版從 MCP 市集一鍵安裝，也能填網
 
 之後有新版會在背景自動更新，不用重新下載。管理工具開著的時候更新好了，上方會出現「MCP 管理工具已更新至 v…」，按「重新開啟」就會換成新版。
 
+管理工具每天第一次開啟時，會回報一次匿名安裝數，只含隨機編號、版本與作業系統。不想回報的話，在安裝資料夾建立名為 no-count 的空白檔案即可。
+
 ## Building the Rust binary
 
 The program is written in Rust, so each platform ships a single native binary of about 1 MB.
