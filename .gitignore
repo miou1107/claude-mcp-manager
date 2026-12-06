@@ -9,3 +9,4 @@ target/
 *.log
 .DS_Store
 .env
+relay/data/

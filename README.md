@@ -104,6 +104,13 @@ program stops on its own a few minutes later.
   Up to 3 screenshots can go with a report: paste one (Ctrl+V, ⌘V on macOS), drag it in, or choose an
   image file. Each is shrunk to at most 1920 px on its longer side, and the relay stores it in the
   private reports repository, so only people who can read that repository see it.
+- **Install count**: on the first open of each day, the manager sends the maintainer's relay a random
+  install ID (made on the first open and kept in `install-id` in the install folder), the app version
+  and the operating system, so the maintainer can see how many computers use it. Nothing else is sent:
+  no account, no server names, no files. The relay keeps a hash of the ID and no IP address. To turn
+  it off, set the environment variable `CMM_NO_COUNT=1`, or create an empty file named `no-count` in
+  the install folder (`~/Library/Application Support/claude-mcp-manager` on macOS,
+  `%LOCALAPPDATA%\claude-mcp-manager` on Windows). Builds made without a report address send nothing.
 - Account connectors (Gmail, Drive, custom connectors) live on your Claude account, not on this
   computer; manage them in Claude Settings > Connectors.
 
@@ -202,7 +209,9 @@ CMM_BRIDGE_BIN="$PWD/dist/Claude MCP Manager.app/Contents/MacOS/claude-mcp-manag
 
 Environment variables for tests only: `CMM_TEST_CONFIG_DIR`, `CMM_TEST_INSTALL_DIR`,
 `CMM_TEST_BROWSER`, `CMM_TEST_APP_NAME`, `CMM_NO_BROWSER`, `CMM_NO_UPDATE`, `CMM_NO_NOTICE`
-(no Installed window), `CMM_REPORT_URL` (relay address, `http://127.0.0.1` allowed).
+(no Installed window), `CMM_REPORT_URL` (relay address, `http://127.0.0.1` allowed),
+`CMM_NO_COUNT` (no install count). A test install (`CMM_TEST_INSTALL_DIR`) is counted only when
+`CMM_REPORT_URL` is also given at run time.
 `CMM_NO_BROWSER` and `CMM_TEST_BROWSER` also turn off the window.
 
 The window is built for macOS and for Windows with the MSVC toolchain (releases and CI), which links
@@ -223,6 +232,12 @@ Without Docker, `node relay/server.mjs` with the same variables works too; it li
 unless `HOST` says otherwise, so only the HTTPS proxy on the same host can reach it. The token needs
 Contents: read and write on `REPO` to store screenshots under `screenshots/`; without it the issue is
 still filed and says why the screenshots are missing.
+The relay also keeps the install count in `DATA_DIR/installs.json` (default `./data`; `/data` on a
+Docker volume in `compose.yaml`). Set `STATS_KEY` to a long random string to see it at
+`/stats?key=<STATS_KEY>` behind the same proxy; without `STATS_KEY` that page does not exist.
+`PING_PER_IP_HOUR` (default 30, counted per /64 for IPv6), `NEW_INSTALLS_PER_DAY` (default 2000) and
+`MAX_INSTALLS` (default 50000) bound what one address, one day and the whole count can add; a full count
+makes room by dropping computers not seen for 90 days.
 Update the relay before releasing an app version that sends screenshots: a relay older than 0.1.19
 refuses a report with screenshots as too large.
 
@@ -264,6 +279,8 @@ Claude MCP Manager 讓 Claude 桌面版從 MCP 市集一鍵安裝，也能填網
 4. 遇到問題時，按左側下方的「回報問題」寫下狀況，送出時會附上作業系統、工具版本與錯誤紀錄。
 
 之後有新版會在背景自動更新，不用重新下載。管理工具開著的時候更新好了，上方會出現「MCP 管理工具已更新至 v…」，按「重新開啟」就會換成新版。
+
+管理工具每天第一次開啟時，會回報一次匿名安裝數，只含隨機編號、版本與作業系統。不想回報的話，在安裝資料夾建立名為 no-count 的空白檔案即可。
 
 ## Building the Rust binary
 

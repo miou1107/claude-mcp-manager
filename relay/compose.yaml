@@ -9,3 +9,9 @@ services:
       REPO: ${REPO}
       TRUST_PROXY: "1"
       HOST: "0.0.0.0"
+      STATS_KEY: ${STATS_KEY:-}
+      DATA_DIR: /data
+    volumes:
+      - relay-data:/data
+volumes:
+  relay-data:

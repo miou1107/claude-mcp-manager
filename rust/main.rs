@@ -10,6 +10,7 @@ mod bridge;
 mod catalog;
 mod claude_app;
 mod config;
+mod count;
 mod install;
 mod leveldb;
 mod localfile;

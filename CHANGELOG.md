@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Anonymous install count**: GitHub's download count also counts every automatic update and every test install, so it could not say how many computers use the manager. Now, on the first open of each day, the manager sends the maintainer's relay a random install ID, the app version and the operating system; the maintainer's private stats page shows how many computers were ever counted and how many opened the manager in the last 7 days. Nothing else is sent, and the relay keeps no IP address. A `no-count` file in the install folder, or `CMM_NO_COUNT=1`, turns it off; the home pages and the README now say so. Counting starts with this version.
+
 ## [1.0.3] - 2026-12-04
 
 - **Third-party services by category, updated every week**: the marketplace listed only six third-party services, built into the program. It now reads a public list of 79 services from this project's website each time it opens, grouped into Work, Design & content, Look up, Developer tools, Sales & payments and Other. A weekly job rebuilds the list from an open-source list of remote MCP servers and keeps only the ones that work with the manager: they answer over Streamable HTTP and need no sign-in or let the manager register. GitHub now asks for a personal access token, since its sign-in does not let other programs register; Figma is left out, since its sign-in refuses the manager. **Custom install** moved to the bottom of the page.
