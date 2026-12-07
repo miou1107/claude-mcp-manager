@@ -97,7 +97,9 @@ program stops on its own a few minutes later.
   as a GitHub issue together with the operating system, the app version, the installed server names,
   the self-check results, the end of the program's log and, for each installed server, the end of
   Claude's own log for it (when Claude started it, timed out or saw it close; the messages themselves,
-  which can hold your data, are left out). Account emails are not sent, every web
+  which can hold your data, are left out). Every field in the form is optional: a report with no
+  description still carries these details. Account emails are not sent; the only email in a report is
+  one you type into the optional email box, sent as typed so the maintainer can reply. Every web
   address is cut down to its host name, and your home folder is shown as `~`. The log itself stays in `logs/` under the install
   folder. Builds made without a report address hide the button. The log records every install, edit, removal and Claude
   restart made from the page, and every sign-in and sign-in renewal, by server name and host name only.

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Problem reports can carry an email**: the report form has an optional email box. If you type an address, the report sends it with the message, so the maintainer can tell you when the problem is fixed. The manager never reads the email of your Claude account.
+- **Every field in a problem report is optional**: you can send a report without describing the problem; it still carries your system details and the error log. The email box takes whatever you type. The keyboard-shortcut hint under the screenshot area is gone; the area says to paste or drag a screenshot.
+
 ## [1.0.6] - 2026-12-07
 
 - **Servers blocked on port 443 are reached on 8443**: in one office the company firewall blocks OPS on port 443 while port 8443 is open, so everyone there saw OPS as unreachable. When 443 cannot be reached and 8443 can, the manager now connects to OPS on 8443 for every request, including token renewal, and the log says so. It checks both ports at once and waits at most 3 seconds; other servers are not checked, so they connect as before. Only the port changes: the address stays the same, so a sign-in already made keeps working. The browser sign-in page is still opened by the server on port 443, so on such a network sign in once on another network (for example a phone hotspot); after that the sign-in renews itself.

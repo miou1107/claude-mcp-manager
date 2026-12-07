@@ -272,7 +272,9 @@ const details = (summary, text) => ["<details><summary>" + summary + "</summary>
 export function issueFor(r, env = process.env, shots = []) {
   const app = r.app || {};
   const message = str(r.message, 4000).trim();
-  const firstLine = message.split("\n")[0].slice(0, 60);
+  // The description is optional; a report without one still carries the checks and the log.
+  // Zero-width characters alone would leave the title ending in nothing visible.
+  const firstLine = message.split("\n")[0].slice(0, 60).replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim() || "(no description)";
   const title = `[Report] v${str(app.version, 20)} ${str(app.os, 20)}: ${firstLine}`;
   const profiles = Array.isArray(r.profiles) ? r.profiles.slice(0, 20) : [];
   const rows = profiles.map((p) => {
@@ -282,9 +284,12 @@ export function issueFor(r, env = process.env, shots = []) {
     return `| ${cell(p.name, 60)} | ${cell(p.accountDomain, 80) || "not signed in"} | ${entries} |`;
   });
   const checks = checkRows(r.checks);
+  // The address the person typed in the form, unchecked; the fence keeps it from being read as markup.
+  const email = typeof r.reporterEmail === "string" ? r.reporterEmail.slice(0, 254).trim() : "";
   const head = [
     "## What the user wrote",
     fence(message || "(empty)"),
+    ...(email ? ["## Reporter email", fence(email)] : []),
     ...(shots.length
       ? ["## Screenshots", ...shots.map((s, i) => (s.url ? `![Screenshot ${i + 1}](${s.url})` : `- Screenshot ${i + 1} not stored: ${cell(s.error, 200)}`))]
       : []),
@@ -427,7 +432,7 @@ export function handler(file = fileIssue, store = storeScreenshot, maxBody = MAX
       if (aborted) return;
       let report;
       try { report = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return send(res, 400, { error: "bad_json" }); }
-      if (!report || typeof report.message !== "string" || !report.message.trim()) return send(res, 400, { error: "empty_message" });
+      if (!report || typeof report.message !== "string") return send(res, 400, { error: "empty_message" });
       let images;
       try { images = screenshotsOf(report); } catch { return send(res, 400, { error: "bad_screenshot" }); }
       // A screenshot that cannot be stored never stops the issue; the issue says why it is missing.

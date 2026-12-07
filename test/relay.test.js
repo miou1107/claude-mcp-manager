@@ -25,6 +25,21 @@ test("the issue carries the message, versions, servers and log", () => {
   assert.deepEqual(i.labels, ["user-report"]);
 });
 
+test("the address the person typed goes into the issue as typed, inside a fence", () => {
+  const typed = issueFor({ ...sample, reporterEmail: "tester@example.com" });
+  assert.match(typed.body, /## Reporter email\n```\ntester@example\.com\n```/);
+  assert.match(issueFor({ ...sample, reporterEmail: "x <b>@y" }).body, /```\nx <b>@y\n```/);
+  assert.doesNotMatch(issueFor(sample).body, /Reporter email/);
+});
+
+test("a report without a description still files, with a stand-in title", () => {
+  const blank = issueFor({ ...sample, message: "" });
+  assert.match(blank.title, /: \(no description\)$/);
+  assert.match(blank.body, /## What the user wrote\n```\n\(empty\)\n```/);
+  assert.match(issueFor({ ...sample, message: "\u200B" }).title, /: \(no description\)$/);
+  assert.doesNotMatch(issueFor({ ...sample, reporterEmail: {} }).body, /Reporter email/);
+});
+
 test("the issue is written in English and carries what is needed to debug", () => {
   const i = issueFor(sample, env);
   assert.match(i.title, /^\[Report\] v0\.1\.9 windows: After installing/);
@@ -59,7 +74,7 @@ async function post(server, body, headers = { "x-cmm-version": "0.1.9" }) {
   return { status: r.status, body: await r.json() };
 }
 
-test("the relay files a report and refuses empty or unsigned ones", async () => {
+test("the relay files a report, with or without a description, and refuses unsigned ones", async () => {
   resetLimits();
   const filed = [];
   // A smaller limit than the real 19 MB, so the refused body still fits in the socket buffers.
@@ -68,10 +83,11 @@ test("the relay files a report and refuses empty or unsigned ones", async () => 
   try {
     assert.equal((await post(server, JSON.stringify(sample))).status, 200);
     assert.equal(filed.length, 1);
-    assert.equal((await post(server, JSON.stringify({ ...sample, message: " " }))).status, 400);
+    assert.equal((await post(server, JSON.stringify({ ...sample, message: " " }))).status, 200);
+    assert.equal((await post(server, JSON.stringify({ ...sample, message: 1 }))).status, 400);
     assert.equal((await post(server, JSON.stringify(sample), {})).status, 400);
     assert.equal((await post(server, "x".repeat(300 * 1024))).status, 413);
-    assert.equal(filed.length, 1);
+    assert.equal(filed.length, 2);
   } finally { server.close(); }
 });
 

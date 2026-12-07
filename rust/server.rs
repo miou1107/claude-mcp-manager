@@ -293,11 +293,9 @@ fn send_report(
     exe: &std::path::Path,
     checks: &Mutex<HashMap<String, CheckJob>>,
     message: &str,
+    email: Option<String>,
     shots: Vec<Value>,
 ) -> Resp {
-    if message.trim().is_empty() {
-        return json_resp(400, &json!({ "error": "empty_message" }));
-    }
     if !crate::report::enabled() {
         return json_resp(503, &json!({ "error": "not_configured" }));
     }
@@ -308,7 +306,10 @@ fn send_report(
         .map(|(k, v)| (k.clone(), v.checks.clone().unwrap_or(Value::Null)))
         .collect();
     let mut payload = crate::report::build(message, exe, Value::Object(checks));
-    // Added after the report is redacted: the images are not text to clean.
+    // Added after the report is redacted: the address is what the person typed, and the images are not text to clean.
+    if let Some(email) = email {
+        payload["reporterEmail"] = json!(email);
+    }
     if !shots.is_empty() {
         payload["screenshots"] = Value::Array(shots);
     }
@@ -437,6 +438,7 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
     }
     if path == "/api/report" && method == Method::Post {
         let (exe, checks, message) = (ctx.exe.clone(), ctx.checks.clone(), s(&parsed, "message"));
+        let email = crate::report::reporter_email(parsed.get("email").and_then(Value::as_str));
         let shots = match crate::report::screenshots(parsed.get("screenshots")) {
             Ok(list) => list,
             Err(code) => {
@@ -445,7 +447,7 @@ pub fn handle(mut req: Request, ctx: &Ctx) {
             }
         };
         std::thread::spawn(move || {
-            let _ = req.respond(send_report(&exe, &checks, &message, shots));
+            let _ = req.respond(send_report(&exe, &checks, &message, email, shots));
         });
         return;
     }

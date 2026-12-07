@@ -1821,12 +1821,14 @@ button.pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset
         </svg>
       </button>
     </div>
-    <textarea id="reportText" class="report-text" rows="4" data-i18n-ph="reportPh" aria-labelledby="reportDialogTitle"></textarea>
+    <label class="report-field" for="reportText" data-i18n="reportTextLabel"></label>
+    <textarea id="reportText" class="report-text" rows="4" data-i18n-ph="reportPh"></textarea>
+    <label class="report-field" for="reportEmail" data-i18n="reportEmailLabel"></label>
+    <input id="reportEmail" class="text-input" type="email" data-i18n-ph="reportEmailPh" autocomplete="email" maxlength="254">
     <div class="report-field-row"><span class="report-field" data-i18n="reportShots"></span><span class="report-count" id="reportCount"></span></div>
     <div class="report-thumbs" id="reportThumbs"></div>
     <div class="report-drop" id="reportDrop">
       <span class="report-drop-main" data-i18n="reportDrop"></span>
-      <span class="report-drop-hint" id="reportHint"></span>
       <button type="button" class="btn btn-sm" id="reportPickBtn" data-i18n="reportPick"></button>
       <input type="file" id="reportFile" accept="image/*" multiple hidden>
     </div>
@@ -1946,16 +1948,17 @@ const STR = {
     welcomeGo: "Get started",
     reportBtn: "Report a problem",
     reportTitle: "Report a problem",
+    reportTextLabel: "What went wrong (optional, a short description)",
     reportPh: "e.g. After installing Notion it shows Problem",
     reportNote: "Your operating system, the tool version and the error log are sent with it",
     reportSend: "Send",
     reportSent: "Report sent",
-    reportShots: "Screenshots",
+    reportEmailLabel: "Your email (optional, we will notify you when it is fixed)",
+    reportEmailPh: "name@example.com",
+    reportShots: "Screenshots (optional)",
     reportCountMax: (n) => "Up to " + n,
     reportCount: (n, m) => n + " / " + m,
     reportDrop: "Paste or drag a screenshot",
-    reportHintPre: "Press",
-    reportHintMid: "to take a screenshot, then",
     reportPick: "Choose image",
     reportRemove: "Remove image",
     reportNotImage: "Only images can be attached",
@@ -2063,16 +2066,17 @@ const STR = {
     welcomeGo: "開始使用",
     reportBtn: "回報問題",
     reportTitle: "回報問題",
+    reportTextLabel: "問題說明（選填，簡單描述問題）",
     reportPh: "例：安裝 OPS 後顯示「有問題」",
     reportNote: "送出時會附上作業系統、工具版本與錯誤紀錄",
     reportSend: "送出",
     reportSent: "已送出回報",
-    reportShots: "畫面截圖",
+    reportEmailLabel: "你的 email（選填，修好會通知）",
+    reportEmailPh: "name@example.com",
+    reportShots: "畫面截圖（選填）",
     reportCountMax: (n) => "最多 " + n + " 張",
     reportCount: (n, m) => n + " / " + m + " 張",
     reportDrop: "貼上或拖曳截圖",
-    reportHintPre: "按",
-    reportHintMid: "截圖後按",
     reportPick: "選擇圖片",
     reportRemove: "移除圖片",
     reportNotImage: "只能附上圖片",
@@ -2810,20 +2814,6 @@ document.querySelectorAll("[data-update-btn]").forEach((b) => b.addEventListener
 // Up to 3 screenshots go with it, shrunk so the longer side is at most 1920 px.
 const SHOT_MAX = 3, SHOT_SIDE = 1920, SHOT_BYTES = 4 * 1024 * 1024;
 const shots = [];
-const SHOT_KEYS = /Mac/.test(navigator.platform) ? [["⌃", "⇧", "⌘", "4"], ["⌘", "V"], ""] : [["Win", "Shift", "S"], ["Ctrl", "V"], "＋"];
-(function renderShotHint() {
-  const hint = $("reportHint");
-  const keys = (list) => list.forEach((k, i) => {
-    if (i && SHOT_KEYS[2]) hint.append(SHOT_KEYS[2]);
-    const kbd = document.createElement("kbd");
-    kbd.textContent = k;
-    hint.append(kbd);
-  });
-  hint.append(T("reportHintPre") + " ");
-  keys(SHOT_KEYS[0]);
-  hint.append(" " + T("reportHintMid") + " ");
-  keys(SHOT_KEYS[1]);
-})();
 function renderShots() {
   const box = $("reportThumbs");
   box.textContent = "";
@@ -2926,12 +2916,13 @@ document.querySelectorAll("[data-report-btn]").forEach((b) => b.addEventListener
 }));
 $("reportSendBtn").addEventListener("click", async () => {
   const message = $("reportText").value.trim();
-  if (!message) { $("reportText").focus(); return; }
+  const email = $("reportEmail").value.trim();
   $("reportError").textContent = "";
   $("reportSendBtn").disabled = true;
   try {
-    await api("POST", "/api/report", { message, screenshots: shots });
+    await api("POST", "/api/report", { message, email, screenshots: shots });
     $("reportText").value = "";
+    $("reportEmail").value = "";
     shots.length = 0;
     renderShots();
     $("reportSent").hidden = false;
