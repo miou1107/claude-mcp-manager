@@ -29,6 +29,10 @@ const APPROVED_ADDITIONS = [
   "回報問題", "例：安裝 OPS 後顯示「有問題」", "送出時會附上作業系統、工具版本與錯誤紀錄", "送出", "已送出回報",
   // Reopen the manager after an update, approved by the owner on 2026-12-03.
   "MCP 管理工具已更新至 v1.0.2", "重新開啟後才會用新版", "重新開啟",
+  // Screenshots marked optional, asked for by the owner on 2026-12-07.
+  "畫面截圖（選填）",
+  // Optional description and email fields, approved by the owner on 2026-12-07.
+  "問題說明（選填，簡單描述問題）", "你的 email（選填，修好會通知）",
 ];
 const approved = (p) => prototype.includes(p) || laterPrototypes.includes(p) || APPROVED_ADDITIONS.some((a) => a.includes(p));
 

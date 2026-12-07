@@ -2,7 +2,8 @@
 // a maintainer needs to find the cause (versions, operating system, the installed servers and their
 // self-check results, the end of the log) and posts it to a relay run by the maintainer, which files
 // it as an issue. The relay's address is given at build time (CMM_REPORT_URL) or, for tests, at run
-// time; a build without it hides the report button. No account email or sign-in token is sent.
+// time; a build without it hides the report button. No account email or sign-in token is sent; the
+// address the person types in the form, if any, is the only email that goes with a report.
 use crate::{account, config, platform, util};
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -32,6 +33,14 @@ pub fn report_url() -> Option<String> {
 
 pub fn enabled() -> bool {
     report_url().is_some()
+}
+
+// The optional address the person typed in the form, kept as typed (the owner asked for no format
+// check on 2026-12-07). Empty means none; anything longer than 254 characters is cut.
+pub fn reporter_email(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.chars().take(254).collect())
 }
 
 fn keep_end(s: &str, max: usize) -> String {
@@ -244,6 +253,15 @@ pub fn send(payload: &Value) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use base64::Engine;
+
+    #[test]
+    fn reporter_email_is_optional_and_kept_as_typed() {
+        assert_eq!(super::reporter_email(None), None);
+        assert_eq!(super::reporter_email(Some("  ")), None);
+        assert_eq!(super::reporter_email(Some(" a@b.co ")), Some("a@b.co".to_string()));
+        assert_eq!(super::reporter_email(Some("o'brien@x")), Some("o'brien@x".to_string()));
+        assert_eq!(super::reporter_email(Some(&"信".repeat(300))).map(|s| s.chars().count()), Some(254));
+    }
 
     #[test]
     fn screenshots_are_checked_by_their_bytes() {
