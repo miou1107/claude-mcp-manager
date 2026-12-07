@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - **Problem reports can carry an email**: the report form has an optional email box. If you type an address, the report sends it with the message, so the maintainer can tell you when the problem is fixed. The manager never reads the email of your Claude account.
-- **Every field in a problem report is optional**: you can send a report without describing the problem; it still carries your system details and the error log. The email box takes whatever you type.
+- **Every field in a problem report is optional**: you can send a report without describing the problem; it still carries your system details and the error log. The email box takes whatever you type. The keyboard-shortcut hint under the screenshot area is gone; the area says to paste or drag a screenshot.
 
 ## [1.0.6] - 2026-12-07
 

@@ -2927,7 +2927,7 @@ $("reportSendBtn").addEventListener("click", async () => {
     renderShots();
     $("reportSent").hidden = false;
     setTimeout(() => { if (state.modal === "report") closeModals(); }, 1500);
-  } catch (err) {
+  } catch {
     $("reportSendBtn").disabled = false;
     $("reportError").textContent = T("errorGeneric");
   }

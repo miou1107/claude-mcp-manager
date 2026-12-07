@@ -273,7 +273,8 @@ export function issueFor(r, env = process.env, shots = []) {
   const app = r.app || {};
   const message = str(r.message, 4000).trim();
   // The description is optional; a report without one still carries the checks and the log.
-  const firstLine = message.split("\n")[0].slice(0, 60) || "(no description)";
+  // Zero-width characters alone would leave the title ending in nothing visible.
+  const firstLine = message.split("\n")[0].slice(0, 60).replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim() || "(no description)";
   const title = `[Report] v${str(app.version, 20)} ${str(app.os, 20)}: ${firstLine}`;
   const profiles = Array.isArray(r.profiles) ? r.profiles.slice(0, 20) : [];
   const rows = profiles.map((p) => {
@@ -284,7 +285,7 @@ export function issueFor(r, env = process.env, shots = []) {
   });
   const checks = checkRows(r.checks);
   // The address the person typed in the form, unchecked; the fence keeps it from being read as markup.
-  const email = str(r.reporterEmail, 254).trim();
+  const email = typeof r.reporterEmail === "string" ? r.reporterEmail.slice(0, 254).trim() : "";
   const head = [
     "## What the user wrote",
     fence(message || "(empty)"),

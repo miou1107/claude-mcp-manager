@@ -36,6 +36,8 @@ test("a report without a description still files, with a stand-in title", () => 
   const blank = issueFor({ ...sample, message: "" });
   assert.match(blank.title, /: \(no description\)$/);
   assert.match(blank.body, /## What the user wrote\n```\n\(empty\)\n```/);
+  assert.match(issueFor({ ...sample, message: "\u200B" }).title, /: \(no description\)$/);
+  assert.doesNotMatch(issueFor({ ...sample, reporterEmail: {} }).body, /Reporter email/);
 });
 
 test("the issue is written in English and carries what is needed to debug", () => {
