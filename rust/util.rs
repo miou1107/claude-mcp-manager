@@ -112,11 +112,6 @@ pub fn sleep_ms(ms: u64) {
     std::thread::sleep(std::time::Duration::from_millis(ms));
 }
 
-// An HTTP agent wired to the OS TLS stack (schannel on Windows, Security.framework on macOS,
-// OpenSSL on Linux). ureq's native-tls backend must be attached explicitly.
-// `connect` bounds how long we wait to establish the connection; reads are left unbounded so the
-// bridge can hold a long-lived Server-Sent-Events stream open. Short calls set their own per-request
-// timeout on top of this.
 // The form of a server address that sign-ins and Keys are filed under. The bridge connects to the
 // parsed address (a bare host gains a "/", the host is lower-cased, ":443" is dropped), so the page
 // must file and look them up under that same form.
@@ -124,8 +119,14 @@ pub fn canonical_url(url: &str) -> String {
     url::Url::parse(url).map(|u| u.to_string()).unwrap_or_else(|_| url.to_string())
 }
 
+// An HTTP agent wired to the OS TLS stack (schannel on Windows, Security.framework on macOS,
+// OpenSSL on Linux). ureq's native-tls backend must be attached explicitly.
+// `connect` bounds how long we wait to establish the connection; reads are left unbounded so the
+// bridge can hold a long-lived Server-Sent-Events stream open. Short calls set their own per-request
+// timeout on top of this.
+// Every agent connects through route::resolve, which moves to port 8443 when a network blocks 443.
 pub fn http_agent(connect: std::time::Duration) -> ureq::Agent {
-    let mut b = ureq::AgentBuilder::new().timeout_connect(connect);
+    let mut b = ureq::AgentBuilder::new().timeout_connect(connect).resolver(crate::route::resolve);
     if let Ok(connector) = native_tls::TlsConnector::new() {
         b = b.tls_connector(std::sync::Arc::new(connector));
     }
@@ -135,7 +136,7 @@ pub fn http_agent(connect: std::time::Duration) -> ureq::Agent {
 // The same, but never following a redirect: a Key sent in a header or the address must not reach
 // another host that the server redirects to.
 pub fn http_agent_no_redirects(connect: std::time::Duration) -> ureq::Agent {
-    let mut b = ureq::AgentBuilder::new().timeout_connect(connect).redirects(0);
+    let mut b = ureq::AgentBuilder::new().timeout_connect(connect).redirects(0).resolver(crate::route::resolve);
     if let Ok(connector) = native_tls::TlsConnector::new() {
         b = b.tls_connector(std::sync::Arc::new(connector));
     }

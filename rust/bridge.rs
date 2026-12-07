@@ -898,7 +898,11 @@ fn host(url: &str) -> String {
 fn reason(e: &ureq::Error) -> String {
     match e {
         ureq::Error::Status(code, _) => format!("the server returned HTTP {code}"),
-        ureq::Error::Transport(t) => transport_reason(&t.to_string()),
+        ureq::Error::Transport(t) => {
+            // The computer may have moved to another network: check the ports again next time.
+            crate::route::forget_all();
+            transport_reason(&t.to_string())
+        }
     }
 }
 

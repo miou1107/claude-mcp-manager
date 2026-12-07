@@ -33,6 +33,8 @@ buttons serve the new build (the links point at the latest release).
 - The repository secret **`CMM_CATALOG_URL`** (address of the recommended-servers list). The release
   workflow passes it to `cargo build`; without it the build works but the page shows no
   recommendations. Check it with `gh secret list --repo miou1107/claude-mcp-manager`.
+- The repository secret **`CMM_ALT_PORT_HOSTS`** (comma-separated servers that answer on port 8443 as on
+  443). Without it the build works but no server is moved to 8443 when a network blocks 443.
 
 ### Check it worked
 

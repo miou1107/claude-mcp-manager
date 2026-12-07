@@ -20,6 +20,7 @@ mod oauth;
 mod platform;
 mod release_key;
 mod report;
+mod route;
 mod selfcheck;
 mod server;
 mod updater;
