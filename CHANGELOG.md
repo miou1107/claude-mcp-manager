@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **A server with a problem says what went wrong**: every failed connection showed the same **Problem** tag and "Connection problem. Check the settings.", whatever the cause. Now the installed list and the marketplace say which one it is: **Can't reach server** (for example OPS blocked by the office network) with "Check the network connection.", **URL not found** (a mistyped or moved address) with "Check that the URL is correct.", or **Server error** with the HTTP code and "Try again later." when the service itself is down. Other refusals, such as 403 from a company proxy, still show **Problem**.
 - **Problem reports can carry an email**: the report form has an optional email box. If you type an address, the report sends it with the message, so the maintainer can tell you when the problem is fixed. The manager never reads the email of your Claude account.
 - **Every field in a problem report is optional**: you can send a report without describing the problem; it still carries your system details and the error log. The email box takes whatever you type. The keyboard-shortcut hint under the screenshot area is gone; the area says to paste or drag a screenshot.
 

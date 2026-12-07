@@ -1912,6 +1912,12 @@ const STR = {
     installedSignIn: (n) => "Installed " + n + ". Finish signing in in the browser.",
     nKey: (n) => n + " Enter Key",
     problemHint: "Connection problem. Check the settings.",
+    unreachable: "Can't reach server",
+    unreachableHint: "Check the network connection.",
+    notFound: "URL not found",
+    notFoundHint: "Check that the URL is correct.",
+    serverError: "Server error",
+    serverErrorHint: (code) => (code ? "HTTP " + code + ". Try again later." : "Try again later."),
     checking: "Checking",
     selfChecking: "Self-check running",
     nOk: (n) => n + " OK",
@@ -2030,6 +2036,12 @@ const STR = {
     installedSignIn: (n) => "已安裝 " + n + "，請在瀏覽器完成登入",
     nKey: (n) => n + " 請填 Key",
     problemHint: "連線異常，請檢查設定",
+    unreachable: "連不上伺服器",
+    unreachableHint: "請確認網路連線",
+    notFound: "找不到此網址",
+    notFoundHint: "請確認網址是否正確",
+    serverError: "伺服器錯誤",
+    serverErrorHint: (code) => (code ? "HTTP " + code + "，請稍後再試" : "請稍後再試"),
     checking: "檢查中",
     selfChecking: "自檢中",
     nOk: (n) => n + " 正常",
@@ -2174,6 +2186,13 @@ function catalogFor(entry) {
 }
 function check() { return state.checks[state.profile] || { running: false, done: false, byName: {} }; }
 function statusOf(entry) { return entry.type === "url" ? check().byName[entry.name] || null : null; }
+// Why a server that has a problem failed, as the self-check reported it, shown instead of a bare "Problem".
+const REASONS = { unreachable: ["unreachable", "unreachableHint"], not_found: ["notFound", "notFoundHint"], server_error: ["serverError", "serverErrorHint"] };
+function problemText(entry) {
+  const why = (check().why || {})[entry.name];
+  const keys = why && REASONS[why.reason];
+  return keys ? [T(keys[0]), T(keys[1], why.http)] : [T("problem"), T("problemHint")];
+}
 const own = (k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(ICONS, k);
 function iconFor(item) { return own(item.icon) ? ICONS[item.icon] : own(item.id) ? ICONS[item.id] : ICONS.custom; }
 
@@ -2274,7 +2293,7 @@ function statusTag(entry, status) {
   if (status === "signed_in") return pill(status, T("signedIn"));
   if (status === "needs_key") return actionPill(status, T("enterKey"), (b) => openKeyDialog(entry, b));
   if (status === "key_invalid") return actionPill(status, T("keyInvalid"), (b) => openKeyDialog(entry, b));
-  if (status === "error") { const p = pill(status); p.title = T("problemHint"); return p; }
+  if (status === "error") { const [label, hint] = problemText(entry); const p = pill(status, label); p.title = hint; return p; }
   return null;
 }
 const needsAttention = (status) => ATTENTION.includes(status) || PROBLEM.includes(status);
@@ -2435,7 +2454,7 @@ function renderInstalled() {
       cell.appendChild(statusTag(e, status) || pill(status));
       if (status === "error") {
         const h = document.createElement("span"); h.className = "inline-hint";
-        h.textContent = T("problemHint");
+        h.textContent = problemText(e)[1];
         cell.appendChild(h);
       }
     }
@@ -2487,20 +2506,24 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function runSelfCheck(p = state.profile) {
   if (!p || (state.checks[p] && state.checks[p].running)) return;
   const before = state.checks[p] || {};
-  state.checks[p] = { running: true, done: false, byName: before.byName || {}, signingIn: before.signingIn || [] };
+  state.checks[p] = { running: true, done: false, byName: before.byName || {}, why: before.why || {}, signingIn: before.signingIn || [] };
   renderAll();
   const q = "/api/selfcheck?profile=" + encodeURIComponent(p);
   try {
     let d = await api("GET", q + "&start=1");
     while (d.running) { await sleep(1000); d = await api("GET", q); }
     const byName = {};
+    const why = {};
     const list = d.checks || [];
     // The first checks are the program itself and the settings file: if either fails, no server works.
     const broken = list.some((c) => !c.ok && (c.name === "installed program" || c.name === "config this Claude reads"));
-    list.forEach((c) => { byName[c.name] = broken ? "error" : c.state || (c.ok ? "ok" : "error"); });
+    list.forEach((c) => {
+      byName[c.name] = broken ? "error" : c.state || (c.ok ? "ok" : "error");
+      if (!broken && c.reason) why[c.name] = { reason: c.reason, http: c.http };
+    });
     const prof = state.profiles.find((x) => x.name === p) || { entries: [] };
     if (broken) prof.entries.forEach((e) => { if (e.type === "url") byName[e.name] = "error"; });
-    state.checks[p] = { running: false, done: true, byName, signingIn: d.signingIn || [] };
+    state.checks[p] = { running: false, done: true, byName, why, signingIn: d.signingIn || [] };
   } catch {
     state.checks[p] = { running: false, done: false, byName: {}, signingIn: [] };
   }
