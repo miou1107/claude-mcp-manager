@@ -128,6 +128,12 @@ One executable, two modes:
   return addresses they already know) and
   stores the tokens under the install folder (`auth/`, file mode 600). When the server refuses an expired
   token, the bridge first renews it with the stored refresh token and opens the browser only if that fails.
+- For servers known to answer on port 8443 as on 443 (OPS; the list comes from `CMM_ALT_PORT_HOSTS` at build time), when 443 cannot be
+  reached and 8443 can (a company firewall blocks OPS this way), the manager connects on 8443 and keeps the
+  address unchanged, so TLS, the Host header, the sign-in settings and the tokens still name the server as
+  usual. Both ports are checked at once, for at most 3 seconds; the choice is kept for 10 minutes and dropped
+  as soon as a request fails. Other servers are not checked. The browser sign-in page is opened by the server
+  itself, so on such a network the first sign-in has to happen on another network.
 
 ### Files on this computer
 

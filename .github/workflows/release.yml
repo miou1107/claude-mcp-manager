@@ -26,6 +26,8 @@ jobs:
           CMM_CATALOG_URL: ${{ secrets.CMM_CATALOG_URL }}
           # Address of the problem-report relay (relay/); without it the page hides the report button.
           CMM_REPORT_URL: ${{ secrets.CMM_REPORT_URL }}
+          # Servers that answer on port 8443 as on 443 (rust/route.rs); a secret for the same reason.
+          CMM_ALT_PORT_HOSTS: ${{ secrets.CMM_ALT_PORT_HOSTS }}
       - name: Name the asset
         shell: bash
         run: cp target/release/claude-mcp-manager.exe claude-mcp-manager-win-x64.exe
@@ -45,6 +47,8 @@ jobs:
           CMM_CATALOG_URL: ${{ secrets.CMM_CATALOG_URL }}
           # Address of the problem-report relay (relay/); without it the page hides the report button.
           CMM_REPORT_URL: ${{ secrets.CMM_REPORT_URL }}
+          # Servers that answer on port 8443 as on 443 (rust/route.rs); a secret for the same reason.
+          CMM_ALT_PORT_HOSTS: ${{ secrets.CMM_ALT_PORT_HOSTS }}
       - name: Package the .app bundle
         run: |
           set -e

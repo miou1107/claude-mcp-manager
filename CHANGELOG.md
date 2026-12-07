@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Servers blocked on port 443 are reached on 8443**: in one office the company firewall blocks OPS on port 443 while port 8443 is open, so everyone there saw OPS as unreachable. When 443 cannot be reached and 8443 can, the manager now connects to OPS on 8443 for every request, including token renewal, and the log says so. It checks both ports at once and waits at most 3 seconds; other servers are not checked, so they connect as before. Only the port changes: the address stays the same, so a sign-in already made keeps working. The browser sign-in page is still opened by the server on port 443, so on such a network sign in once on another network (for example a phone hotspot); after that the sign-in renews itself.
+
 ## [1.0.5] - 2026-12-06
 
 - **Files dragged into Claude are found**: when someone dragged a quote into Claude and asked to check it, the tool answered "File not found", because Claude names a dragged file after its own copy, such as `/mnt/user-data/uploads/a40db368-quote.xlsx`, and no such file is on the computer. When the name Claude gives is not found, the manager now drops Claude's folder and the 8-character prefix and looks up `quote.xlsx` in Downloads, Desktop and Documents. If more than one of those folders has a file with that name, the most recently changed one is sent, and the log says which. A file dragged in from another folder still needs its full path.
