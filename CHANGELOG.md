@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-07
+
 - **Servers blocked on port 443 are reached on 8443**: in one office the company firewall blocks OPS on port 443 while port 8443 is open, so everyone there saw OPS as unreachable. When 443 cannot be reached and 8443 can, the manager now connects to OPS on 8443 for every request, including token renewal, and the log says so. It checks both ports at once and waits at most 3 seconds; other servers are not checked, so they connect as before. Only the port changes: the address stays the same, so a sign-in already made keeps working. The browser sign-in page is still opened by the server on port 443, so on such a network sign in once on another network (for example a phone hotspot); after that the sign-in renews itself.
 
 ## [1.0.5] - 2026-12-06
