@@ -390,6 +390,17 @@
    }
   },
   {
+   "id": "Manifold",
+   "name": "Manifold",
+   "url": "https://api.manifold.markets/v0/mcp",
+   "category": "lookup",
+   "needsSignIn": false,
+   "desc": {
+    "zh": "",
+    "en": "Forecasting"
+   }
+  },
+  {
    "id": "MorningStar",
    "name": "MorningStar",
    "url": "https://mcp.morningstar.com/mcp",
