@@ -147,7 +147,7 @@ fn save_key(exe: &std::path::Path, profile: &str, name: &str, key: &str) -> Resp
     let outcome = match &answer {
         crate::selfcheck::KeyAnswer::Works => "works".to_string(),
         crate::selfcheck::KeyAnswer::Refused => "refused".to_string(),
-        crate::selfcheck::KeyAnswer::Unreachable(r) => format!("not checked ({r})"),
+        crate::selfcheck::KeyAnswer::Unreachable(r, _) => format!("not checked ({r})"),
     };
     crate::util::log("manager", &format!("Key for {} (profile {profile:?}): {outcome}", host_of(&url)));
     match answer {
@@ -159,7 +159,7 @@ fn save_key(exe: &std::path::Path, profile: &str, name: &str, key: &str) -> Resp
             }
         },
         crate::selfcheck::KeyAnswer::Refused => json_resp(400, &json!({ "error": "key_invalid" })),
-        crate::selfcheck::KeyAnswer::Unreachable(_) => json_resp(502, &json!({ "error": "cannot_verify" })),
+        crate::selfcheck::KeyAnswer::Unreachable(..) => json_resp(502, &json!({ "error": "cannot_verify" })),
     }
 }
 

@@ -41,6 +41,7 @@
 | `docs/prototype/api-key.html` | Approved prototype for the Key tags and the Key dialog |
 | `docs/prototype/report-screenshot.html` | Approved prototype for screenshots in a problem report and in the issue |
 | `docs/prototype/third-party-categories.html` | Approved prototype for the third-party categories, with Custom install at the bottom |
+| `docs/prototype/error-reasons.html` | Approved prototype for showing why a server connection failed |
 | `docs/index.html`, `docs/zh-tw/index.html` | GitHub Pages homepage, English and Traditional Chinese |
 | `docs/assets/` | Homepage logo and screenshots (fake sample data) |
 | `docs/install.sh`, `docs/install.ps1` | One-line installers for macOS and Windows, served from GitHub Pages; CI runs both against the latest release |
@@ -74,7 +75,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/claude_app.rs` | Quit and reopen Claude Desktop; after an update the newer installed copy does the restart; Windows test that "no Claude running" counts as closed; on Windows only this sign-in session's Claude is closed, and the log says what kept a restart from closing |
 | `rust/install.rs` | Copy the program into the install folder; Windows swap; once per version, repairs the Start menu shortcut icon only when it is wrong |
 | `rust/updater.rs` | GitHub Releases check (at most hourly per computer), Ed25519 signature and checksum verification, in-place swap |
-| `rust/selfcheck.rs` | After-install checks: installed, config found, each server reachable, signed in or needs sign-in, Key missing or refused; checks a Key before it is stored |
+| `rust/selfcheck.rs` | After-install checks: installed, config found, each server reachable, signed in or needs sign-in, Key missing or refused, and why a connection failed; checks a Key before it is stored |
 | `rust/release_key.rs` | Public key that release checksum lists must be signed with |
 | `rust/version.rs` | Running version (from Cargo.toml at build time) |
 | `rust/util.rs` | Logging to stderr and to `logs/` in the install folder, private file writes, opening the browser, HTTPS agent (OS TLS) |

@@ -441,6 +441,9 @@
   "Find-A-Domain": {
    "zh": "網域名稱查詢",
    "en": "Domain name search"
+  },
+  "Manifold": {
+   "zh": "預測市場資料"
   }
  }
 }

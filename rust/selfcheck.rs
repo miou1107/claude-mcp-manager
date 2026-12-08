@@ -16,6 +16,36 @@ pub struct Check {
     pub status: String,
     // What the page shows: "ok", "signed_in", "needs_signin", "needs_key", "key_invalid" or "error".
     pub state: &'static str,
+    // Why a server check failed, so the page can say so: "unreachable", "not_found" or "server_error".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub http: Option<u16>,
+}
+
+// Why a server check failed, as the page shows it: the reason and the HTTP code, if any.
+pub(crate) type Why = (Option<&'static str>, Option<u16>);
+const NO_WHY: Why = (None, None);
+
+// A moved or mistyped address (a redirect, 404, 405, 410) is "not_found"; a failing server (5xx) is
+// "server_error"; any other refusal (400, 403...) has no reason, and the page shows its general text.
+pub(crate) fn http_why(code: u16) -> Why {
+    let reason = match code {
+        300..=399 | 404 | 405 | 410 => Some("not_found"),
+        500..=599 => Some("server_error"),
+        _ => None,
+    };
+    (reason, Some(code))
+}
+
+// A badly written address is "not_found"; anything else that stops the request is "unreachable".
+pub(crate) fn transport_why(kind: ureq::ErrorKind) -> Why {
+    use ureq::ErrorKind::*;
+    let reason = match kind {
+        InvalidUrl | UnknownScheme | TooManyRedirects => "not_found",
+        _ => "unreachable",
+    };
+    (Some(reason), None)
 }
 
 pub(crate) fn state_of(ok: bool, status: &str) -> &'static str {
@@ -49,34 +79,34 @@ fn send_initialize(url: &str, token: Option<&str>) -> Result<ureq::Response, ure
 pub enum KeyAnswer {
     Works,
     Refused,
-    Unreachable(String),
+    Unreachable(String, Why),
 }
 
 pub fn try_key(url: &str, spec: &KeySpec, key: &str) -> KeyAnswer {
     let target = spec.url(url, key);
     match send_initialize_request(&target, false, |req| spec.apply(req, key)) {
         Ok(resp) if (200..300).contains(&resp.status()) => KeyAnswer::Works,
-        Ok(resp) => KeyAnswer::Unreachable(format!("server returned HTTP {}", resp.status())),
+        Ok(resp) => KeyAnswer::Unreachable(format!("server returned HTTP {}", resp.status()), http_why(resp.status())),
         Err(ureq::Error::Status(401 | 403, _)) => KeyAnswer::Refused,
         // Some servers (GitHub among them) answer a Key that is not even shaped like one with 400.
         // If the same request without the Key is turned away for lack of one, the Key was the problem.
         Err(ureq::Error::Status(400, _)) => match send_initialize_with(url, |req| req) {
             Err(ureq::Error::Status(401 | 403, _)) => KeyAnswer::Refused,
-            _ => KeyAnswer::Unreachable("server returned HTTP 400".into()),
+            _ => KeyAnswer::Unreachable("server returned HTTP 400".into(), http_why(400)),
         },
-        Err(ureq::Error::Status(code, _)) => KeyAnswer::Unreachable(format!("server returned HTTP {code}")),
-        Err(ureq::Error::Transport(t)) => KeyAnswer::Unreachable(format!("cannot reach server: {}", t.kind())),
+        Err(ureq::Error::Status(code, _)) => KeyAnswer::Unreachable(format!("server returned HTTP {code}"), http_why(code)),
+        Err(ureq::Error::Transport(t)) => KeyAnswer::Unreachable(format!("cannot reach server: {}", t.kind()), transport_why(t.kind())),
     }
 }
 
-fn probe_key(url: &str, spec: &KeySpec, profile: Option<&str>) -> (bool, String) {
+fn probe_key(url: &str, spec: &KeySpec, profile: Option<&str>) -> (bool, String, Why) {
     let Some(key) = crate::apikey::get(profile, url) else {
-        return (true, "needs a Key".into());
+        return (true, "needs a Key".into(), NO_WHY);
     };
     match try_key(url, spec, &key) {
-        KeyAnswer::Works => (true, "connected".into()),
-        KeyAnswer::Refused => (true, "Key refused by the server".into()),
-        KeyAnswer::Unreachable(r) => (false, r),
+        KeyAnswer::Works => (true, "connected".into(), NO_WHY),
+        KeyAnswer::Refused => (true, "Key refused by the server".into(), NO_WHY),
+        KeyAnswer::Unreachable(r, why) => (false, r, why),
     }
 }
 
@@ -110,7 +140,7 @@ fn send_initialize_request(url: &str, follow: bool, auth: impl FnOnce(ureq::Requ
     auth(req).send_string(&body)
 }
 
-fn probe(url: &str, profile: Option<&str>, install_dir: &Path) -> (bool, String) {
+fn probe(url: &str, profile: Option<&str>, install_dir: &Path) -> (bool, String, Why) {
     let oauth = OAuth::new(url, profile, install_dir);
     // Renew a sign-in that is about to run out, without the browser.
     if oauth.due(RENEW_MARGIN) {
@@ -130,16 +160,16 @@ fn probe(url: &str, profile: Option<&str>, install_dir: &Path) -> (bool, String)
         Ok(resp) => {
             let code = resp.status();
             if !(200..300).contains(&code) {
-                (false, format!("server returned HTTP {code}"))
+                (false, format!("server returned HTTP {code}"), http_why(code))
             } else if token.is_some() {
-                (true, "signed in".into())
+                (true, "signed in".into(), NO_WHY)
             } else {
-                (true, "connected".into())
+                (true, "connected".into(), NO_WHY)
             }
         }
-        Err(ureq::Error::Status(401, _)) => (true, "needs sign-in".into()),
-        Err(ureq::Error::Status(code, _)) => (false, format!("server returned HTTP {code}")),
-        Err(ureq::Error::Transport(t)) => (false, format!("cannot reach server: {}", t.kind())),
+        Err(ureq::Error::Status(401, _)) => (true, "needs sign-in".into(), NO_WHY),
+        Err(ureq::Error::Status(code, _)) => (false, format!("server returned HTTP {code}"), http_why(code)),
+        Err(ureq::Error::Transport(t)) => (false, format!("cannot reach server: {}", t.kind()), transport_why(t.kind())),
     }
 }
 
@@ -150,6 +180,8 @@ pub fn self_check(profile_dir: &Path, exe: &Path, install_dir: &Path) -> Vec<Che
         name: "installed program".into(),
         ok: exe.exists(),
         state: state_of(exe.exists(), ""),
+        reason: None,
+        http: None,
         status: if exe.exists() {
             format!("in place at {}", exe.display())
         } else {
@@ -164,12 +196,14 @@ pub fn self_check(profile_dir: &Path, exe: &Path, install_dir: &Path) -> Vec<Che
                 name: "config this Claude reads".into(),
                 ok: true,
                 state: "ok",
+                reason: None,
+                http: None,
                 status: format!("found, {} managed server(s)", url_entries.len()),
             });
             for e in url_entries {
                 if let Some(url) = &e.source {
                     let spec = e.key.as_deref().and_then(KeySpec::parse);
-                    let (ok, status) = match &spec {
+                    let (ok, status, (reason, http)) = match &spec {
                         Some(spec) => probe_key(url, spec, e.profile.as_deref()),
                         None => probe(url, e.profile.as_deref(), install_dir),
                     };
@@ -177,6 +211,8 @@ pub fn self_check(profile_dir: &Path, exe: &Path, install_dir: &Path) -> Vec<Che
                         name: e.name.clone(),
                         ok,
                         state: state_of(ok, &status),
+                        reason,
+                        http,
                         status,
                     });
                 }
@@ -186,6 +222,8 @@ pub fn self_check(profile_dir: &Path, exe: &Path, install_dir: &Path) -> Vec<Che
             name: "config this Claude reads".into(),
             ok: false,
             state: "error",
+            reason: None,
+            http: None,
             status: format!("cannot read config: {}", err.code),
         }),
     }
@@ -195,7 +233,7 @@ pub fn self_check(profile_dir: &Path, exe: &Path, install_dir: &Path) -> Vec<Che
 
 #[cfg(test)]
 mod tests {
-    use super::state_of;
+    use super::{http_why, probe, state_of, transport_why};
 
     #[test]
     fn page_state_follows_the_probe_result() {
@@ -205,6 +243,61 @@ mod tests {
         assert_eq!(state_of(true, "needs a Key"), "needs_key");
         assert_eq!(state_of(true, "Key refused by the server"), "key_invalid");
         assert_eq!(state_of(false, "server returned HTTP 404"), "error");
+    }
+
+    #[test]
+    fn a_failed_check_says_why() {
+        assert_eq!(http_why(404), (Some("not_found"), Some(404)));
+        assert_eq!(http_why(405), (Some("not_found"), Some(405)));
+        assert_eq!(http_why(301), (Some("not_found"), Some(301)));
+        assert_eq!(http_why(503), (Some("server_error"), Some(503)));
+        assert_eq!(http_why(403), (None, Some(403)));
+        assert_eq!(http_why(400), (None, Some(400)));
+        assert_eq!(transport_why(ureq::ErrorKind::ConnectionFailed), (Some("unreachable"), None));
+        assert_eq!(transport_why(ureq::ErrorKind::Dns), (Some("unreachable"), None));
+        assert_eq!(transport_why(ureq::ErrorKind::InvalidUrl), (Some("not_found"), None));
+    }
+
+    #[test]
+    fn the_page_reads_the_reason_from_the_check() {
+        let (reason, http) = http_why(503);
+        let check = super::Check { name: "x".into(), ok: false, status: "server returned HTTP 503".into(), state: "error", reason, http };
+        let v: serde_json::Value = serde_json::from_str(&serde_json::to_string(&check).unwrap()).unwrap();
+        assert_eq!(v["reason"], "server_error");
+        assert_eq!(v["http"], 503);
+        let ok = super::Check { name: "y".into(), ok: true, status: "connected".into(), state: "ok", reason: None, http: None };
+        let v: serde_json::Value = serde_json::from_str(&serde_json::to_string(&ok).unwrap()).unwrap();
+        assert!(v.get("reason").is_none() && v.get("http").is_none());
+    }
+
+    // A server that answers every request with one status code.
+    fn status_server(code: u16) -> String {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/mcp", server.server_addr().to_ip().unwrap());
+        std::thread::spawn(move || {
+            for req in server.incoming_requests() {
+                let _ = req.respond(tiny_http::Response::from_string("{}").with_status_code(code));
+            }
+        });
+        url
+    }
+
+    #[test]
+    fn a_real_check_reports_why_it_failed() {
+        let dir = std::env::temp_dir().join(format!("cmm-why-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let why = |url: &str| probe(url, None, &dir).2;
+        assert_eq!(why(&status_server(404)), (Some("not_found"), Some(404)));
+        assert_eq!(why(&status_server(503)), (Some("server_error"), Some(503)));
+        assert_eq!(why(&status_server(403)), (None, Some(403)));
+        // A port nobody listens on.
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        assert_eq!(why(&format!("http://127.0.0.1:{port}/mcp")), (Some("unreachable"), None));
+        // A server behind a Key reports the same reasons.
+        use super::{try_key, KeyAnswer};
+        let answer = try_key(&status_server(503), &crate::apikey::KeySpec::Bearer, "k");
+        assert!(matches!(answer, KeyAnswer::Unreachable(_, (Some("server_error"), Some(503)))));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     // A server that answers by the Authorization header alone: none -> 401, "Bearer good" -> 200,
@@ -253,6 +346,6 @@ mod tests {
         use super::{try_key, KeyAnswer};
         use crate::apikey::KeySpec;
         let url = key_server(true);
-        assert!(matches!(try_key(&url, &KeySpec::Bearer, "anything"), KeyAnswer::Unreachable(_)));
+        assert!(matches!(try_key(&url, &KeySpec::Bearer, "anything"), KeyAnswer::Unreachable(..)));
     }
 }
