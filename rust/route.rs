@@ -44,8 +44,24 @@ type Probe = Arc<dyn Fn(SocketAddr) -> bool + Send + Sync>;
 // The ureq resolver every HTTPS agent uses.
 pub fn resolve(netloc: &str) -> io::Result<Vec<SocketAddr>> {
     let addrs: Vec<SocketAddr> = netloc.to_socket_addrs()?.collect();
-    let probe: Probe = Arc::new(|a| TcpStream::connect_timeout(&a, PROBE).is_ok());
+    let host = host_of(netloc).to_string();
+    let probe: Probe = Arc::new(move |a| answers(&host, a));
     Ok(route(netloc, addrs, &probe))
+}
+
+fn host_of(netloc: &str) -> &str {
+    netloc.rsplit_once(':').map(|(h, _)| h).unwrap_or(netloc)
+}
+
+// Whether a secure connection to `host` at `addr` can be set up. Opening the connection is not
+// enough: a firewall seen in an office let the connection to 443 open and then cut it as soon as the
+// secure connection started, so a check that stopped at opening took 443 and every request failed.
+fn answers(host: &str, addr: SocketAddr) -> bool {
+    let Ok(stream) = TcpStream::connect_timeout(&addr, PROBE) else { return false };
+    let _ = stream.set_read_timeout(Some(PROBE));
+    let _ = stream.set_write_timeout(Some(PROBE));
+    let Ok(connector) = native_tls::TlsConnector::new() else { return true };
+    connector.connect(host, stream).is_ok()
 }
 
 // Drops every remembered choice, so the next request checks the ports again. Called when a
@@ -55,7 +71,7 @@ pub fn forget_all() {
 }
 
 fn listed(netloc: &str) -> bool {
-    let host = netloc.rsplit_once(':').map(|(h, _)| h).unwrap_or(netloc).to_ascii_lowercase();
+    let host = host_of(netloc).to_ascii_lowercase();
     alternate_port_hosts().iter().any(|h| *h == host)
 }
 
@@ -230,6 +246,32 @@ mod tests {
         let out = route(OPS, addrs.clone(), &p);
         assert_eq!(out, addrs);
         assert!(started.elapsed() < PROBE + Duration::from_millis(500), "took {:?}", started.elapsed());
+    }
+
+    // The office firewall: the connection opens, then is cut before the secure connection is set up.
+    #[test]
+    fn a_port_that_opens_and_then_cuts_the_connection_does_not_answer() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for s in listener.incoming().flatten() {
+                drop(s);
+            }
+        });
+        assert!(TcpStream::connect_timeout(&at, PROBE).is_ok(), "the connection itself opens");
+        assert!(!answers("localhost", at), "but no secure connection can be set up");
+    }
+
+    #[test]
+    fn a_port_with_nothing_listening_does_not_answer() {
+        let at = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        assert!(!answers("localhost", at));
+    }
+
+    #[test]
+    fn the_host_is_taken_from_the_address() {
+        assert_eq!(host_of("ops.example:443"), "ops.example");
+        assert_eq!(host_of("ops.example"), "ops.example");
     }
 
     #[test]
