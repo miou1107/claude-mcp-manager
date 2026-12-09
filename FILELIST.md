@@ -81,7 +81,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/util.rs` | Logging to stderr and to `logs/` in the install folder, private file writes, opening the browser, HTTPS agent (OS TLS) |
 | `rust/notice.rs` | The "Installed" window shown once after self-install (macOS dialog, Windows message box) |
 | `rust/report.rs` | Builds a problem report (optional message and email, versions, servers, self-check, log tail, the end of Claude's own log for each server without the messages), checks attached screenshots by their bytes, and posts it to the relay |
-| `rust/route.rs` | Connection resolver every HTTPS agent uses: for servers in `CMM_ALT_PORT_HOSTS` (OPS), when port 443 cannot be reached and 8443 can, connects on 8443 with the address unchanged |
+| `rust/route.rs` | Connection resolver every HTTPS agent uses: for servers in `CMM_ALT_PORT_HOSTS` (OPS), when no secure connection can be set up on port 443 and one can on 8443, connects on 8443 with the address unchanged |
 | `.cargo/config.toml` | Windows-GNU build flags |
 | `.github/workflows/ci.yml` | Builds and tests on Windows, macOS and Linux; uploads each binary |
 | `.github/workflows/third-party-list.yml` | Weekly (or by hand): rebuilds `docs/catalog/third-party.json` and commits it when it changed |
