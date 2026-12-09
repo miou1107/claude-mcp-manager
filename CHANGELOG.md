@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.8] - 2026-12-09
 
 - **OPS works on networks that cut port 443 after it opens**: on one office Wi-Fi the firewall lets the connection to OPS on port 443 open and then cuts it as soon as the secure connection starts. The manager only checked whether the connection opened, so it kept using 443 and OPS showed **Can't reach server** on every request, while 8443 worked. The check now counts a port as working only when a secure connection to the server can be set up, so on that Wi-Fi the manager moves OPS to 8443 and the log says so. On other networks nothing changes.
 
