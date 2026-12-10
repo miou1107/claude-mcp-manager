@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **Sign-in renewals on Windows no longer stall for about 2 seconds**: on the Windows test machine, a renewal that found the sign-in expired sometimes took about 2 seconds instead of a few hundredths of a second, so Claude's "sign in again" question came that much later. The bridge started the sign-in page's small web server on the callback port for every renewal and closed it again right away; closing it is the most likely cause of the wait. The bridge now holds the port without starting that server, and starts it only when the browser sign-in actually opens. Bridges still renew one at a time, and a bridge still waits while another Claude window is signing in to the same server.
+
 ## [1.0.8] - 2026-12-09
 
 - **OPS works on networks that cut port 443 after it opens**: on one office Wi-Fi the firewall lets the connection to OPS on port 443 open and then cuts it as soon as the secure connection starts. The manager only checked whether the connection opened, so it kept using 443 and OPS showed **Can't reach server** on every request, while 8443 worked. The check now counts a port as working only when a secure connection to the server can be set up, so on that Wi-Fi the manager moves OPS to 8443 and the log says so. On other networks nothing changes.

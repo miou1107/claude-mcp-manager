@@ -130,6 +130,8 @@ One executable, two modes:
   return addresses they already know) and
   stores the tokens under the install folder (`auth/`, file mode 600). When the server refuses an expired
   token, the bridge first renews it with the stored refresh token and opens the browser only if that fails.
+  With no refresh token stored, Claude is told at once that the sign-in has expired, unless another Claude
+  window is signing in to the same server; then the bridge waits for that sign-in.
 - For servers known to answer on port 8443 as on 443 (OPS; the list comes from `CMM_ALT_PORT_HOSTS` at build time), when no secure
   connection can be set up on 443 and one can on 8443 (a company firewall blocks OPS this way, sometimes by
   opening the connection and cutting it as soon as the secure connection starts), the manager connects on 8443 and keeps the
