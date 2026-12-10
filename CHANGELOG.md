@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.9] - 2026-12-10
 
 - **Sign-in renewals on Windows no longer stall for about 2 seconds**: on the Windows test machine, a renewal that found the sign-in expired sometimes took about 2 seconds instead of a few hundredths of a second, so Claude's "sign in again" question came that much later. The bridge started the sign-in page's small web server on the callback port for every renewal and closed it again right away; closing it is the most likely cause of the wait. The bridge now holds the port without starting that server, and starts it only when the browser sign-in actually opens. Bridges still renew one at a time, and a bridge still waits while another Claude window is signing in to the same server.
 
