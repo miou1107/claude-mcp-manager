@@ -290,7 +290,11 @@ impl OAuth {
                 }
                 return Some(tok);
             }
-            if let Ok(server) = tiny_http::Server::http(("127.0.0.1", self.port)) {
+            // The callback port is the lock that makes bridges sign in and renew one at a time. It is
+            // held with a plain listener, and turned into a web server only for a browser sign-in:
+            // tiny_http's Server connects to itself when dropped, and on Windows that could stall a
+            // renewal (and Claude's "sign in again" answer) for about 2 seconds.
+            if let Ok(lock) = std::net::TcpListener::bind(("127.0.0.1", self.port)) {
                 // A sign-in may have finished between the check above and taking the port.
                 if let Some(tok) = self.token_other_than(rejected) {
                     return Some(tok);
@@ -304,6 +308,13 @@ impl OAuth {
                 if !browser {
                     return None;
                 }
+                let server = match tiny_http::Server::from_listener(lock, None) {
+                    Ok(server) => server,
+                    Err(e) => {
+                        log("bridge", &format!("could not start the sign-in page's callback: {e}"));
+                        return None;
+                    }
+                };
                 return self.sign_in(server, resource_metadata);
             }
             if !waiting {
@@ -950,6 +961,40 @@ mod tests {
         let sent = bodies.lock().unwrap().join("\n");
         assert!(sent.contains("grant_type=refresh_token"), "{sent}");
         assert!(sent.contains("client_secret=secret-1"), "the secret goes with the renewal: {sent}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_renewal_with_nothing_to_renew_ends_at_once() {
+        // No refresh token: the renewal gives up without holding the callback port, so Claude can
+        // ask the person to sign in right away. The port is left free for the sign-in that follows.
+        let (mut o, dir) = temp_oauth("nothing-to-renew");
+        let free = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        o.port = free.local_addr().unwrap().port();
+        drop(free);
+        o.write(json!({ "tokens": { "access_token": "expired-access" } }));
+        let started = std::time::Instant::now();
+        assert_eq!(o.renew(None, Some("expired-access")), None);
+        assert!(started.elapsed() < Duration::from_millis(500), "took {:?}", started.elapsed());
+        assert!(std::net::TcpListener::bind(("127.0.0.1", o.port)).is_ok(), "the port is free again");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_renewal_with_nothing_to_renew_still_waits_for_another_bridges_sign_in() {
+        // Another bridge holds the port while its sign-in page is open: the renewal waits for the
+        // token it saves, as before, instead of asking the person to sign in a second time.
+        let (mut o, dir) = temp_oauth("nothing-to-renew-wait");
+        o.write(json!({ "tokens": { "access_token": "expired-access" } }));
+        let _held = hold_callback_port(&mut o);
+        let file = o.file.clone();
+        let server_url = o.server_url.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(600));
+            let data = json!({ "serverUrl": server_url, "tokens": { "access_token": "from-the-other-bridge" } });
+            std::fs::write(&file, data.to_string()).unwrap();
+        });
+        assert_eq!(o.renew(None, Some("expired-access")).as_deref(), Some("from-the-other-bridge"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
