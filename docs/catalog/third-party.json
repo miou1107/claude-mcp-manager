@@ -13,17 +13,6 @@
    }
   },
   {
-   "id": "Asana",
-   "name": "Asana",
-   "url": "https://mcp.asana.com/mcp",
-   "category": "work",
-   "needsSignIn": false,
-   "desc": {
-    "zh": "專案任務管理",
-    "en": "Project tasks"
-   }
-  },
-  {
    "id": "Atlassian",
    "name": "Atlassian",
    "url": "https://mcp.atlassian.com/v1/mcp",
@@ -387,6 +376,17 @@
    "desc": {
     "zh": "網路搜尋",
     "en": "Web search"
+   }
+  },
+  {
+   "id": "Firecrawl",
+   "name": "Firecrawl",
+   "url": "https://mcp.firecrawl.dev/v2/mcp-oauth",
+   "category": "lookup",
+   "needsSignIn": true,
+   "desc": {
+    "zh": "",
+    "en": "Web Scraping"
    }
   },
   {
@@ -783,7 +783,7 @@
   {
    "id": "Plaid",
    "name": "Plaid",
-   "url": "https://api.dashboard.plaid.com/mcp/mcp",
+   "url": "https://api.dashboard.plaid.com/mcp/",
    "category": "sales",
    "needsSignIn": true,
    "desc": {
