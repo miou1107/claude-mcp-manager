@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.10] - 2026-12-25
 
 - **Recommended cards say what each server is for**: a card in the Recommended section showed one short line that was cut off when it did not fit, so it was hard to tell what installing the server would let you do. A card now shows the server's logo, a description that wraps, up to three sample questions under **Try asking**, and a **How to use** link when the server has a guide page. The list's owner adds these to the list; on a card without them, the description now sits on its own line under the name and is no longer cut off. Searching also finds a card by the words in its sample questions.
 - **Firecrawl has a Chinese description**: the weekly update added Firecrawl to the third-party list without a Chinese description, so the Chinese list showed it with an empty line.
