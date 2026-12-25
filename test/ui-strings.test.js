@@ -9,8 +9,8 @@ const page = fs.readFileSync(path.join(ROOT, "src/ui/index.html"), "utf8");
 // The marketplace prototype the owner approved on 2026-12-01 (sample data replaced with examples).
 const prototype = fs.readFileSync(path.join(ROOT, "docs/prototype/marketplace.html"), "utf8");
 // Sign-in tags, API Key, report screenshot and third-party category prototypes, approved by the owner on 2026-12-03;
-// connection error reasons, approved on 2026-12-08.
-const laterPrototypes = ["sign-in.html", "api-key.html", "report-screenshot.html", "third-party-categories.html", "error-reasons.html"]
+// connection error reasons, approved on 2026-12-08; recommended cards with sample questions, approved on 2026-12-25.
+const laterPrototypes = ["sign-in.html", "api-key.html", "report-screenshot.html", "third-party-categories.html", "error-reasons.html", "recommended-cards.html"]
   .map((f) => fs.readFileSync(path.join(ROOT, "docs/prototype", f), "utf8")).join("\n");
 
 // Chinese text the owner approved on 2026-11-30 for cases the prototype does not show.

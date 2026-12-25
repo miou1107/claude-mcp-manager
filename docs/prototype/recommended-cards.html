@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>營運推薦卡片原型</title>
+<style>
+/* Layout: two stacked frames, the current screen above and the proposed one below; each holds the app's own section. Tokens are the app's. */
+:root {
+  --bg: #f4f5f7; --surface: #ffffff; --surface-subtle: #f8f9fb; --fg: #11161d; --fg-secondary: #465160; --fg-muted: #687485;
+  --border: #dfe3ea; --border-strong: #c3cbd7;
+  --ops: #3d4bc0; --ops-hover: #313d9f; --ops-fg: #ffffff; --ops-soft: #e9ecfb; --ops-soft-fg: #2f3a9a; --ops-border: #cdd3f3; --ops-surface: #f5f6fe;
+  --now: #8a5a12; --now-bg: #fdf6e7; --now-border: #e6c98a;
+  --next: #0c6b63; --next-bg: #e9f6f3; --next-border: #7cc5bb;
+  --todo-fg: #8a5a12; --todo-bg: #fdf3dc;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1116; --surface: #161b22; --surface-subtle: #1c222b; --fg: #edf1f7; --fg-secondary: #b7c1d0; --fg-muted: #8490a3;
+  --border: #27303d; --border-strong: #3a4658;
+  --ops: #8e9af2; --ops-hover: #a5aff5; --ops-fg: #0c1033; --ops-soft: #1d2246; --ops-soft-fg: #b3bcf8; --ops-border: #313a78; --ops-surface: #151a35;
+  --now: #e9c479; --now-bg: #2a2212; --now-border: #6b5424;
+  --next: #5ed8cc; --next-bg: #10282a; --next-border: #23756c;
+  --todo-fg: #e9c479; --todo-bg: #33290f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1116; --surface: #161b22; --surface-subtle: #1c222b; --fg: #edf1f7; --fg-secondary: #b7c1d0; --fg-muted: #8490a3;
+  --border: #27303d; --border-strong: #3a4658;
+  --ops: #8e9af2; --ops-hover: #a5aff5; --ops-fg: #0c1033; --ops-soft: #1d2246; --ops-soft-fg: #b3bcf8; --ops-border: #313a78; --ops-surface: #151a35;
+  --now: #e9c479; --now-bg: #2a2212; --now-border: #6b5424;
+  --next: #5ed8cc; --next-bg: #10282a; --next-border: #23756c;
+  --todo-fg: #e9c479; --todo-bg: #33290f; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-size: 14px; line-height: 1.5;
+  padding-block: 24px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.page { max-width: 860px; margin: 0 auto; display: grid; gap: 22px; }
+h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+
+.frame { border-radius: 14px; border: 2px solid; padding: 0 14px 14px; display: grid; gap: 12px; }
+.frame-now { border-style: dashed; border-color: var(--now-border); background: var(--now-bg); }
+.frame-next { border-color: var(--next-border); background: var(--next-bg); }
+.frame-tag { justify-self: start; margin-left: -14px; padding: 5px 14px; border-radius: 12px 0 10px 0; font-weight: 700; font-size: 13px; letter-spacing: 0.02em; }
+.frame-now .frame-tag { background: var(--now-border); color: var(--now-bg); }
+.frame-next .frame-tag { background: var(--next); color: var(--next-bg); }
+
+.ops-section { background: var(--ops-surface); border: 1px solid var(--ops-border); border-radius: 12px; padding: 14px 16px 16px; display: grid; gap: 12px; }
+.section-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--ops-soft-fg); display: flex; align-items: center; gap: 8px; }
+.section-title::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--ops); }
+.co-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 12px; }
+.co-tile { background: var(--surface); border: 1px solid var(--ops-border); border-radius: 10px; padding: 14px 16px; display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.tool-mark { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; background: var(--ops-soft); color: var(--ops-soft-fg); grid-row: 1 / span 2; }
+.tool-mark svg { width: 19px; height: 19px; }
+.tool-mark.logo { background: none; }
+.tool-mark.logo img, .tool-mark.logo svg { width: 38px; height: 38px; border-radius: 9px; display: block; }
+.tool-mark.logo.fit img { width: 30px; height: 30px; border-radius: 0; object-fit: contain; }
+.tool-name { font-weight: 700; font-size: 14.5px; letter-spacing: -0.01em; min-width: 0; }
+.tool-desc { grid-column: 2; margin: 0; font-size: 13.5px; color: var(--fg-secondary); min-width: 0; }
+.now .tool-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-action { grid-row: 1 / span 2; grid-column: 3; display: flex; align-items: center; gap: 4px; }
+.btn { font: inherit; font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 7px; border: 1px solid var(--ops); background: var(--ops); color: var(--ops-fg); cursor: default; }
+.icon-link { width: 30px; height: 30px; display: grid; place-items: center; color: var(--fg-muted); border-radius: 7px; }
+.icon-link svg { width: 16px; height: 16px; }
+
+/* Proposed tile: name and button on the first row, then what it does, sample questions and the help link. */
+.next .co-tile { align-items: start; gap: 8px 12px; grid-template-rows: auto auto auto 1fr; }
+.next .tool-mark { grid-row: 1; }
+.next .tool-name { grid-column: 2; align-self: center; }
+.next .tile-action { grid-row: 1; align-self: center; }
+.next .tool-desc { grid-column: 2 / -1; color: var(--fg); }
+.ask { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.ask-label { font-size: 12px; font-weight: 600; color: var(--fg-muted); letter-spacing: 0.04em; }
+.ask q { quotes: none; font-size: 13px; padding: 3px 9px; border-radius: 999px; background: var(--ops-soft); color: var(--ops-soft-fg); }
+.tile-foot { grid-column: 2 / -1; grid-row: 4; align-self: end; padding-top: 8px; border-top: 1px solid var(--ops-border); }
+.help-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ops); text-decoration: none; }
+.help-link:hover { text-decoration: underline; }
+.help-link:focus-visible { outline: 2px solid var(--ops); outline-offset: 2px; border-radius: 4px; }
+.help-link svg { width: 14px; height: 14px; }
+.todo { grid-column: 2 / -1; justify-self: start; font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 6px; background: var(--todo-bg); color: var(--todo-fg); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>營運推薦卡片原型</h1>
+
+  <section class="frame frame-now now" aria-labelledby="nowTag">
+    <div class="frame-tag" id="nowTag">AS-IS｜目前的畫面</div>
+    <div class="ops-section">
+      <h2 class="section-title">營運推薦</h2>
+      <div class="co-grid">
+        <article class="co-tile"><div class="tool-mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h14"/><path d="M5 15V9"/><path d="M10 15V5"/><path d="M15 15v-4"/></svg></div><span class="tool-name">Ops</span><div class="tile-action"><span class="icon-link"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7.5 8.5M12 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5"/></svg></span><button class="btn" type="button">安裝</button></div><p class="tool-desc">營運資料</p></article>
+        <article class="co-tile"><div class="tool-mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l4-4 3.5 3L17 5"/><path d="M13 5h4v4"/></svg></div><span class="tool-name">Brand</span><div class="tile-action"><span class="icon-link"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7.5 8.5M12 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5"/></svg></span><button class="btn" type="button">安裝</button></div><p class="tool-desc">品牌數據報表</p></article>
+        <article class="co-tile"><div class="tool-mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h7l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M7.5 11.5l2 2 3.5-4"/></svg></div><span class="tool-name">Contract</span><div class="tile-action"><span class="icon-link"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7.5 8.5M12 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5"/></svg></span><button class="btn" type="button">安裝</button></div><p class="tool-desc">報價單送審前檢查</p></article>
+        <article class="co-tile"><div class="tool-mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/><path d="M7 9h4M9 7v4"/></svg></div><span class="tool-name">Keyword</span><div class="tile-action"><span class="icon-link"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7.5 8.5M12 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5"/></svg></span><button class="btn" type="button">安裝</button></div><p class="tool-desc">關鍵字聲量與搜量資料</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="frame frame-next next" aria-labelledby="nextTag">
+    <div class="frame-tag" id="nextTag">TO-BE｜調整後的畫面</div>
+    <div class="ops-section">
+      <h2 class="section-title">營運推薦</h2>
+      <div class="co-grid">
+        <article class="co-tile"><div class="tool-mark logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="38" height="38"><rect width="32" height="32" rx="7" fill="#2563eb"/><text x="16" y="16.5" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="700" font-size="18" fill="#fff">O</text></svg></div><span class="tool-name">Ops</span><div class="tile-action"><button class="btn" type="button">安裝</button></div><p class="tool-desc">營運資料管理與查詢</p></article>
+        <article class="co-tile"><div class="tool-mark logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="38" height="38"><rect width="32" height="32" rx="7" fill="#0f172a"/><text x="16" y="16.5" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="700" font-size="18" fill="#fff">B</text></svg></div><span class="tool-name">Brand</span><div class="tile-action"><button class="btn" type="button">安裝</button></div><p class="tool-desc">品牌行銷數據，掌握指名度、可見度與搜量趨勢</p><div class="ask"><span class="ask-label">提問範例</span><q>範例品牌昨天可見度？</q><q>範例品牌搜量趨勢？</q></div></article>
+        <article class="co-tile"><div class="tool-mark logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="38" height="38"><rect width="32" height="32" rx="7" fill="#334155"/><text x="16" y="16.5" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="700" font-size="18" fill="#fff">C</text></svg></div><span class="tool-name">Contract</span><div class="tile-action"><button class="btn" type="button">安裝</button></div><p class="tool-desc">合約與報價單檢查，找出錯字、金額與條款差異</p><div class="ask"><span class="ask-label">提問範例</span><q>幫我檢查這份報價單</q><q>這份合約有哪些要修？</q></div><div class="tile-foot"><a class="help-link" href="https://contract.example.com/guide">使用說明<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7.5 8.5M12 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5"/></svg></a></div></article>
+        <article class="co-tile"><div class="tool-mark logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="38" height="38"><rect width="32" height="32" rx="7" fill="#7c3aed"/><text x="16" y="16.5" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="700" font-size="18" fill="#fff">K</text></svg></div><span class="tool-name">Keyword</span><div class="tile-action"><button class="btn" type="button">安裝</button></div><p class="tool-desc">關鍵字資料查詢，掌握聲量、搜量、搜尋排名與地圖評價</p><div class="ask"><span class="ask-label">提問範例</span><q>範例景點最近的聲量和搜量？</q><q>範例鄉鎮有哪些評價好的景點？</q></div><div class="tile-foot"><a class="help-link" href="https://keyword.example.com/guide">使用說明<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7.5 8.5M12 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5"/></svg></a></div></article>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

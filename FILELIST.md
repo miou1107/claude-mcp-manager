@@ -42,6 +42,7 @@
 | `docs/prototype/report-screenshot.html` | Approved prototype for screenshots in a problem report and in the issue |
 | `docs/prototype/third-party-categories.html` | Approved prototype for the third-party categories, with Custom install at the bottom |
 | `docs/prototype/error-reasons.html` | Approved prototype for showing why a server connection failed |
+| `docs/prototype/recommended-cards.html` | Approved prototype for recommended cards with a logo, a longer description, sample questions and a guide link (example data) |
 | `docs/index.html`, `docs/zh-tw/index.html` | GitHub Pages homepage, English and Traditional Chinese |
 | `docs/assets/` | Homepage logo and screenshots (fake sample data) |
 | `docs/install.sh`, `docs/install.ps1` | One-line installers for macOS and Windows, served from GitHub Pages; CI runs both against the latest release |
@@ -68,7 +69,7 @@ Same behaviour as the JavaScript files above, reimplemented so each platform shi
 | `rust/count.rs` | Anonymous install count: random install ID, once a day on the first open, turned off by `CMM_NO_COUNT` or a `no-count` file |
 | `rust/platform.rs` | Claude profile folders and install paths on macOS and Windows; hides helper windows on Windows |
 | `rust/bridge.rs` | Stdio-to-remote MCP proxy (Streamable HTTP, JSON and SSE); answers Claude while a browser sign-in is still open and brings the tools in when it finishes; opens the sign-in page only through a `sign_in` tool Claude calls after asking; renews a sign-in before it ends; sends the server's Key |
-| `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) and the public third-party list, including where a server's Key goes and its category |
+| `rust/catalog.rs` | Fetches and checks the recommended-servers list (address from `CMM_CATALOG_URL`) and the public third-party list, including where a server's Key goes, its category, and a recommended card's logo, guide page and sample questions |
 | `rust/apikey.rs` | API Keys: where a server expects one, and storing it in the macOS Keychain or the Windows Credential Manager |
 | `rust/localfile.rs` | Reads a file on this computer for a tool parameter marked `x-local-file` and sends its contents |
 | `rust/oauth.rs` | OAuth client: discovery (asks the server where its sign-in settings are, then the well-known addresses), dynamic registration, PKCE, 127.0.0.1 callback on one port per server address; one sign-in shared by every bridge for a server; refresh-token renewal without the browser (the callback port is held with a plain listener and becomes a web server only for a browser sign-in); when a sign-in ends |

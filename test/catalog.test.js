@@ -14,7 +14,9 @@ const LIST = {
   version: 1,
   items: [
     { id: "OPS", name: "Ops", url: "https://ops.example.com/mcp", docs: "https://ops.example.com/", icon: "chart",
-      needsSignIn: true, desc: { zh: "營運資料", en: "Business data" } },
+      needsSignIn: true, desc: { zh: "營運資料", en: "Business data" },
+      guide: "https://ops.example.com/guide", logo: "data:image/png;base64,iVBORw0KGgo=",
+      ask: { zh: ["上個月的營收？"], en: ["Revenue last month?"] } },
     { id: "Later", name: "Later", url: "", desc: { zh: "即將推出", en: "Coming soon" } },
   ],
 };
@@ -63,6 +65,9 @@ test("the page gets the installable items of the recommended list", { skip }, as
   assert.deepEqual(d.items.map((i) => i.id), ["OPS"], "an item without an address is left out");
   assert.equal(d.items[0].needsSignIn, true);
   assert.equal(d.items[0].desc.en, "Business data");
+  assert.equal(d.items[0].guide, "https://ops.example.com/guide");
+  assert.equal(d.items[0].logo, "data:image/png;base64,iVBORw0KGgo=");
+  assert.deepEqual(d.items[0].ask, { zh: ["上個月的營收？"], en: ["Revenue last month?"] });
 });
 
 test("a list that cannot be read gives no recommendations and no error", { skip }, async (t) => {
