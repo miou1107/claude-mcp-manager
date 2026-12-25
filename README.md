@@ -82,7 +82,14 @@ program stops on its own a few minutes later.
   servers without a new release. Release builds read its address from the `CMM_CATALOG_URL` secret at
   build time; a build without it, or a list that cannot be fetched, shows no recommendations. Each item
   needs `name` and an `https://` `url`; `id`, `docs`, `icon`, `needsSignIn`, `apiKey` and
-  `desc.zh` / `desc.en` are optional, and items without a URL are not shown. `apiKey` says where the
+  `desc.zh` / `desc.en` are optional, and items without a URL are not shown. A card can also say what
+  the server is for in more detail: `desc` (at most 120 characters) wraps onto several lines,
+  `ask.zh` / `ask.en` list up to three sample questions of at most 60 characters each, `guide` is
+  an `https://` page that explains how to use the server in Claude (shown as a **How to use** link
+  in place of the small website link), and `logo` is a small PNG or
+  SVG picture given as a `data:image/png;base64,` or `data:image/svg+xml;base64,` address of at most
+  60,000 characters; a logo is shown as it is, with no plate behind it, so it needs its own
+  background to stay visible in both light and dark mode. `apiKey` says where the
   server expects the Key: `{"in": "bearer"}`, `{"in": "header", "name": "X-Api-Key"}` or
   `{"in": "query", "name": "key"}`, plus an optional `https://` `signup` page where people get one.
 - **Other third-party services**: a public list in this repository, `docs/catalog/third-party.json`,

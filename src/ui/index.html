@@ -1516,6 +1516,35 @@ button.pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset
 .report-thumb { position: relative; width: 92px; height: 62px; border-radius: 7px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-subtle); }
 .report-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .report-thumb button { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(17,22,29,.72); color: #fff; font-size: 13px; line-height: 20px; padding: 0; cursor: pointer; }
+/* Recommended cards that say what a server is for, with sample questions, a logo and a guide link;
+   prototype approved by the owner on 2026-12-25. */
+#companySection .co-grid { grid-auto-rows: auto; }
+#companySection .co-tile { align-items: start; align-content: start; gap: 8px 12px; }
+#companySection .co-tile .tool-mark { grid-row: 1; align-self: center; }
+#companySection .co-tile .tool-mark.logo { background: none; }
+#companySection .co-tile .tool-mark.logo img { width: 38px; height: 38px; border-radius: 9px; display: block; object-fit: contain; }
+#companySection .co-tile .co-title-row { align-self: center; }
+#companySection .co-tile .tile-action { grid-row: 1; align-self: center; }
+#companySection .co-tile .tool-desc { grid-column: 2 / -1; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; color: var(--fg); }
+#companySection .tile-ask { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+#companySection .ask-label { font-size: 12px; font-weight: 600; color: var(--fg-muted); letter-spacing: 0.04em; }
+#companySection .ask-q { font-size: 13px; padding: 3px 9px; border-radius: 999px; background: var(--ops-soft); color: var(--ops-soft-fg); min-width: 0; overflow-wrap: anywhere; }
+#companySection .co-tile .tile-foot { align-self: end; margin-top: 0; }
+#companySection .guide-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ops); text-decoration: none; }
+#companySection .guide-link:hover { text-decoration: underline; }
+#companySection .guide-link svg { width: 14px; height: 14px; }
+/* The guide link sits on the last row, which takes the spare height so links line up across a row of
+   cards; a card without one has no spare row. */
+@media (min-width: 481px) {
+  #companySection .co-tile.has-foot { grid-template-rows: auto auto 1fr; }
+  #companySection .co-tile.has-foot.has-ask { grid-template-rows: auto auto auto 1fr; }
+}
+/* Narrow: name, description, button, questions, guide. */
+@media (max-width: 480px) {
+  #companySection .co-tile .tile-action { grid-row: auto; grid-column: 2; justify-self: start; margin-top: 0; order: 1; }
+  #companySection .tile-ask { order: 2; }
+  #companySection .co-tile .tile-foot { order: 3; }
+}
 </style>
 </head>
 <body>
@@ -1931,6 +1960,8 @@ const STR = {
     remove: "Remove",
     edit: "Edit",
     openSite: (n) => "Open the " + n + " website",
+    askLabel: "Try asking",
+    guide: "How to use",
     srcRecommended: "Recommended",
     srcCustom: "Custom",
     srcLocal: "Local program",
@@ -2055,6 +2086,8 @@ const STR = {
     remove: "移除",
     edit: "編輯",
     openSite: (n) => "前往 " + n + " 網站",
+    askLabel: "提問範例",
+    guide: "使用說明",
     srcRecommended: "營運推薦",
     srcCustom: "自訂",
     srcLocal: "本機程式",
@@ -2174,6 +2207,12 @@ async function api(method, path, body) {
 }
 
 const desc = (item) => (item.desc && (item.desc[LANG] || item.desc.en || item.desc.zh)) || "";
+// Sample questions for a recommended card, in the page's language when the list has them.
+const asks = (item) => {
+  const a = item.ask || {};
+  const list = [a[LANG], a.en, a.zh].find((l) => Array.isArray(l) && l.length) || [];
+  return list.filter((q) => typeof q === "string" && q);
+};
 const norm = (u) => String(u || "").trim().replace(/\/+$/, "").toLowerCase();
 function current() { return state.profiles.find((p) => p.name === state.profile) || { entries: [], extensions: [] }; }
 function entryFor(item) { return current().entries.find((e) => e.type === "url" && norm(e.source) === norm(item.url)); }
@@ -2337,7 +2376,7 @@ function installControl(item, primary) {
 function matches(item) {
   const q = state.query.trim().toLowerCase();
   if (!q) return true;
-  return [item.name, desc(item), item.publisher || ""].join(" ").toLowerCase().includes(q);
+  return [item.name, desc(item), item.publisher || "", ...asks(item)].join(" ").toLowerCase().includes(q);
 }
 
 function renderExplore() {
@@ -2369,17 +2408,42 @@ function renderExplore() {
     const status = existing ? statusOf(existing) : null;
     const tile = document.createElement("article"); tile.className = "co-tile";
     if (existing) tile.classList.add(needsAttention(status) ? "needs-attention" : "is-installed");
-    const mark = document.createElement("div"); mark.className = "tool-mark"; mark.setAttribute("aria-hidden", "true"); mark.innerHTML = iconFor(item);
+    const mark = document.createElement("div"); mark.className = "tool-mark"; mark.setAttribute("aria-hidden", "true");
+    if (item.logo) {
+      const img = document.createElement("img"); img.alt = "";
+      // A picture that does not decode gives way to the built-in icon.
+      img.onerror = () => { mark.classList.remove("logo"); mark.innerHTML = iconFor(item); };
+      img.src = item.logo;
+      mark.classList.add("logo"); mark.appendChild(img);
+    } else mark.innerHTML = iconFor(item);
     const row = document.createElement("div"); row.className = "co-title-row";
     const nm = document.createElement("span"); nm.className = "tool-name"; nm.textContent = item.name; nm.title = item.name;
     row.appendChild(nm);
     const tag = statusTag(existing, status);
     if (tag) row.appendChild(tag);
-    const dsc = document.createElement("p"); dsc.className = "tool-desc"; dsc.textContent = desc(item); dsc.title = desc(item);
+    const dsc = document.createElement("p"); dsc.className = "tool-desc"; dsc.textContent = desc(item);
     const act = document.createElement("div"); act.className = "tile-action";
-    if (item.docs) act.appendChild(docsLink(item));
+    // A card with a guide links to it by name at the bottom; one without keeps the small website link.
+    if (item.docs && !item.guide) act.appendChild(docsLink(item));
     act.appendChild(installControl(item, true));
     tile.append(mark, row, act, dsc);
+    const questions = asks(item);
+    if (questions.length) {
+      const box = document.createElement("div"); box.className = "tile-ask";
+      const label = document.createElement("span"); label.className = "ask-label"; label.textContent = T("askLabel");
+      box.appendChild(label);
+      questions.forEach((q) => { const s = document.createElement("span"); s.className = "ask-q"; s.textContent = q; box.appendChild(s); });
+      tile.appendChild(box); tile.classList.add("has-ask");
+    }
+    if (item.guide) {
+      const foot = document.createElement("div"); foot.className = "tile-foot";
+      const a = document.createElement("a"); a.className = "guide-link";
+      a.href = item.guide; a.target = "_blank"; a.rel = "noopener";
+      a.setAttribute("aria-label", `${T("guide")}: ${item.name}`);
+      a.append(document.createTextNode(T("guide")));
+      a.insertAdjacentHTML("beforeend", ICONS.external);
+      foot.appendChild(a); tile.appendChild(foot); tile.classList.add("has-foot");
+    }
     grid.appendChild(tile);
   });
 
